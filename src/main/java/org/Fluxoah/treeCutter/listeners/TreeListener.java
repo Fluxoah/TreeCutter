@@ -181,7 +181,7 @@ public class TreeListener implements Listener {
                 block.getWorld().dropItemNaturally(block.getLocation().add(0.5, 0.35, 0.5), new ItemStack(type));
             }
 
-            block.setType(Material.AIR, false);
+            block.setType(Material.AIR, true);
         }
 
         stats.recordTreeCut(player.getUniqueId(), logsCounted);
