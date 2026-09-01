@@ -117,7 +117,7 @@ public class PlacedLogListener implements Listener {
             return;
         }
 
-        plugin.getServer().getScheduler().runTask(plugin, () -> placedLogs.trackPlacedLog(context.world(), x, y, z));
+        plugin.getScheduler().runGlobal(() -> placedLogs.trackPlacedLog(context.world(), x, y, z));
     }
 
     private void trackFromFill(String[] args, CommandContext context) {
@@ -152,7 +152,7 @@ public class PlacedLogListener implements Listener {
             return;
         }
 
-        plugin.getServer().getScheduler().runTask(plugin, () -> {
+        plugin.getScheduler().runGlobal(() -> {
             for (int x = minX; x <= maxX; x++) {
                 for (int y = minY; y <= maxY; y++) {
                     for (int z = minZ; z <= maxZ; z++) {

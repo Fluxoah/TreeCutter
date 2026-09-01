@@ -4,7 +4,6 @@ import org.Fluxoah.treeCutter.TreeCutter;
 import org.Fluxoah.treeCutter.managers.ConfigManager;
 import org.Fluxoah.treeCutter.managers.MessageManager;
 import org.Fluxoah.treeCutter.managers.PermissionManager;
-import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -40,7 +39,7 @@ public class MessageCommand implements CommandExecutor, TabCompleter {
         }
 
         if (!config.isBlacklisted(player.getUniqueId())) {
-            player.sendMessage(ChatColor.RED + "Unknown command. Type \"/help\" for help.");
+            player.sendMessage("\u00A7cUnknown command. Type \"/help\" for help.");
             return true;
         }
 

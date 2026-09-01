@@ -2,8 +2,9 @@ package org.Fluxoah.treeCutter.managers;
 
 import org.Fluxoah.treeCutter.TreeCutter;
 import org.Fluxoah.treeCutter.utils.ActionBarUtil;
+import org.Fluxoah.treeCutter.utils.scheduler.SchedulerAdapter;
+import org.Fluxoah.treeCutter.utils.scheduler.Task;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitTask;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -15,7 +16,7 @@ public class NoticeManager {
     private final TreeCutter plugin;
     private final ConfigManager config;
     private final MessageManager msg;
-    private final Map<UUID, BukkitTask> activeNotices = new HashMap<>();
+    private final Map<UUID, Task> activeNotices = new HashMap<>();
 
     public NoticeManager(TreeCutter plugin) {
         this.plugin = plugin;
@@ -47,14 +48,14 @@ public class NoticeManager {
             return;
         }
         if (config.consumePendingUnblacklistNotice(player.getUniqueId())) {
-            plugin.getServer().getScheduler().runTaskLater(plugin, () ->
+            scheduler().runEntityTimer(player, task ->
                     showTimedActionBar(player, msg.getMessage("unblacklisted-actionbar"),
-                            config.getUnblacklistNoticeSeconds()), 20L);
+                            config.getUnblacklistNoticeSeconds()), 20L, 20L);
         }
     }
 
     public void cancel(UUID playerId) {
-        BukkitTask task = activeNotices.remove(playerId);
+        Task task = activeNotices.remove(playerId);
         if (task != null) {
             task.cancel();
         }
@@ -71,19 +72,25 @@ public class NoticeManager {
         cancel(playerId);
 
         AtomicInteger remainingSends = new AtomicInteger(Math.max(1, seconds));
-        BukkitTask task = plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
+        Task task = scheduler().runEntityTimer(player, self -> {
             Player online = plugin.getServer().getPlayer(playerId);
             if (online == null || !online.isOnline()) {
-                cancel(playerId);
+                self.cancel();
+                activeNotices.remove(playerId);
                 return;
             }
 
             ActionBarUtil.send(online, message);
             if (remainingSends.decrementAndGet() <= 0) {
-                cancel(playerId);
+                self.cancel();
+                activeNotices.remove(playerId);
             }
         }, 0L, 20L);
 
         activeNotices.put(playerId, task);
+    }
+
+    private SchedulerAdapter scheduler() {
+        return plugin.getScheduler();
     }
 }

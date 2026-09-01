@@ -54,7 +54,7 @@ public final class TreeUtils {
          result.add(current);
 
          if (result.size() > maxTreeSize) {
-            return new TreeScanResult(result, false, true, false);
+            return new TreeScanResult(result, false, true, false, Set.of());
          }
 
          minY = Math.min(minY, current.getY());
@@ -66,7 +66,7 @@ public final class TreeUtils {
          int spreadX = Math.abs(current.getX() - baseX);
          int spreadZ = Math.abs(current.getZ() - baseZ);
          if (spreadX > config.getMaxHorizontalSpread() || spreadZ > config.getMaxHorizontalSpread()) {
-            return new TreeScanResult(result, false, true, false);
+            return new TreeScanResult(result, false, true, false, Set.of());
          }
 
          leafCount += countNearbyLeaves(current, config);
@@ -87,8 +87,32 @@ public final class TreeUtils {
       boolean validLeaves = !config.isNaturalLogsOnly() || leafCount >= config.getMinLeafCount();
       boolean validGrowth = !config.isRequireUpwardGrowth() || foundUpwardGrowth || maxY > minY;
       boolean naturalMismatch = config.isNaturalLogsOnly() && !(validLeaves && validGrowth);
+      boolean validTree = validLeaves && validGrowth;
 
-      return new TreeScanResult(result, validLeaves && validGrowth, false, naturalMismatch);
+      Set<Block> leaves = validTree ? collectLeaves(result, config) : Set.of();
+
+      return new TreeScanResult(result, validTree, false, naturalMismatch, leaves);
+   }
+
+   private static Set<Block> collectLeaves(Set<Block> logs, ConfigManager config) {
+      Set<Location> leafLocs = new HashSet<>();
+      for (Block log : logs) {
+         for (int x = -config.getMaxLeafSearchRadius(); x <= config.getMaxLeafSearchRadius(); x++) {
+            for (int y = -1; y <= config.getMaxLeafSearchUp(); y++) {
+               for (int z = -config.getMaxLeafSearchRadius(); z <= config.getMaxLeafSearchRadius(); z++) {
+                  Block relative = log.getRelative(x, y, z);
+                  if (config.getLeafTypes().contains(relative.getType())) {
+                     leafLocs.add(relative.getLocation());
+                  }
+               }
+            }
+         }
+      }
+      Set<Block> leaves = new TreeSet<>(COMPARATOR_BLOCK);
+      for (Location loc : leafLocs) {
+         leaves.add(loc.getBlock());
+      }
+      return leaves;
    }
 
    private static int countNearbyLeaves(Block block, ConfigManager config) {
@@ -107,9 +131,9 @@ public final class TreeUtils {
    }
 
 
-   public record TreeScanResult(Set<Block> blocks,  boolean validTree, boolean tooLarge, boolean naturalMismatch) {
+   public record TreeScanResult(Set<Block> blocks, boolean validTree, boolean tooLarge, boolean naturalMismatch, Set<Block> leaves) {
       public static TreeScanResult invalid() {
-         return new TreeScanResult(Set.of(), false, false, false);
+         return new TreeScanResult(Set.of(), false, false, false, Set.of());
       }
    }
 }

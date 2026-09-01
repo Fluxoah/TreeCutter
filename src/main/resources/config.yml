@@ -14,6 +14,8 @@ behavior:
   cooldown-seconds: 1.0
   confirmation-required: true
   confirmation-time-seconds: 10
+  # Whether leaves are felled together with the tree.
+  cut-leaves: true
 
   tree-detection:
     max-leaf-search-radius: 3
@@ -35,6 +37,8 @@ drops:
   drop-items: true
   preserve-tool-durability: false
   allow-vanilla-drops: false
+  # Whether felled leaves drop as items (leaves never consume tool durability).
+  leaf-drop-enabled: true
 
 hooks:
   worldguard:

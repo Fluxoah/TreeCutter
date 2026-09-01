@@ -15,6 +15,9 @@ import org.Fluxoah.treeCutter.managers.PermissionManager;
 import org.Fluxoah.treeCutter.managers.PlacedLogManager;
 import org.Fluxoah.treeCutter.managers.StatsManager;
 import org.Fluxoah.treeCutter.placeholders.TimberPlaceholderExpansion;
+import org.Fluxoah.treeCutter.utils.scheduler.SchedulerAdapter;
+import org.Fluxoah.treeCutter.utils.scheduler.Task;
+import org.Fluxoah.treeCutter.utils.scheduler.Schedulers;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -27,6 +30,8 @@ public final class TreeCutter extends JavaPlugin {
     private NoticeManager noticeManager;
     private PlacedLogManager placedLogManager;
     private WorldGuardHook worldGuardHook;
+    private SchedulerAdapter scheduler;
+    private Task autoSaveTask;
 
     @Override
     public void onLoad() {
@@ -37,6 +42,7 @@ public final class TreeCutter extends JavaPlugin {
 
     @Override
     public void onEnable() {
+        this.scheduler = Schedulers.forPlugin(this);
         this.configManager = new ConfigManager(this);
         this.messageManager = new MessageManager(this);
         this.permissionManager = new PermissionManager(this);
@@ -55,18 +61,22 @@ public final class TreeCutter extends JavaPlugin {
         permissionManager.applyCommandPermissions();
         startAutoSaveTask();
 
-        getLogger().info("Enabled TreeCutter v" + getDescription().getVersion());
+        getLogger().info("Enabled TreeCutter v" + getPluginMeta().getVersion()
+                + (scheduler.isFolia() ? " (Folia)" : ""));
     }
 
     @Override
     public void onDisable() {
+        if (autoSaveTask != null) {
+            autoSaveTask.cancel();
+        }
         if (noticeManager != null) {
             noticeManager.shutdown();
         }
         if (statsManager != null) {
             statsManager.saveStats();
         }
-        getLogger().info("Disabled TreeCutter v" + getDescription().getVersion());
+        getLogger().info("Disabled TreeCutter v" + getPluginMeta().getVersion());
     }
 
     private void registerCommands() {
@@ -105,7 +115,7 @@ public final class TreeCutter extends JavaPlugin {
 
     private void startAutoSaveTask() {
         long intervalTicks = 20L * 60L * 5L;
-        getServer().getScheduler().runTaskTimerAsynchronously(this, () -> {
+        this.autoSaveTask = scheduler.runAsyncTimer(() -> {
             try {
                 statsManager.saveStats();
             } catch (Exception exception) {
@@ -140,5 +150,9 @@ public final class TreeCutter extends JavaPlugin {
 
     public WorldGuardHook getWorldGuardHook() {
         return worldGuardHook;
+    }
+
+    public SchedulerAdapter getScheduler() {
+        return scheduler;
     }
 }

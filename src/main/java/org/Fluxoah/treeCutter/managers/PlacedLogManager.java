@@ -52,12 +52,4 @@ public class PlacedLogManager {
       }
       return false;
    }
-
-   private String blockKey(Block block) {
-      return blockKey(block.getWorld(), block.getX(), block.getY(), block.getZ());
-   }
-
-   private String blockKey(World world, int x, int y, int z) {
-      return world.getUID() + ":" + x + ":" + y + ":" + z;
-   }
 }

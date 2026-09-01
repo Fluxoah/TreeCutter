@@ -1,7 +1,6 @@
 package org.Fluxoah.treeCutter.managers;
 
 import org.Fluxoah.treeCutter.TreeCutter;
-import org.bukkit.ChatColor;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 
@@ -35,7 +34,7 @@ public class MessageManager {
     public String getMessage(String key) {
         String message = getRawMessage(key);
         if (message == null) {
-            return ChatColor.RED + "Missing message: " + key;
+            return "\u00A7cMissing message: " + key;
         }
         return colorize(applyPrefix(message));
     }
@@ -47,7 +46,7 @@ public class MessageManager {
     public String getMessageWithPrefix(String key, String... replacements) {
         String message = getRawMessage(key);
         if (message == null) {
-            return ChatColor.RED + "Missing message: " + key;
+            return "\u00A7cMissing message: " + key;
         }
         String processed = colorize(applyReplacements(applyPrefix(message), replacements));
         if (message.contains("{prefix}")) {
@@ -121,7 +120,25 @@ public class MessageManager {
         return normalized;
     }
 
-    private String colorize(String input) {
-        return ChatColor.translateAlternateColorCodes('&', input);
+    private static String colorize(String input) {
+        if (input == null || input.isEmpty()) {
+            return "";
+        }
+        StringBuilder result = new StringBuilder(input.length());
+        char[] chars = input.toCharArray();
+        for (int i = 0; i < chars.length; i++) {
+            char c = chars[i];
+            if (c == '&' && i + 1 < chars.length && isColorCode(chars[i + 1])) {
+                result.append('\u00A7').append(Character.toLowerCase(chars[i + 1]));
+                i++;
+            } else {
+                result.append(c);
+            }
+        }
+        return result.toString();
+    }
+
+    private static boolean isColorCode(char c) {
+        return "0123456789AaBbCcDdEeFfKkLlMmNnOoRrXx".indexOf(c) != -1;
     }
 }

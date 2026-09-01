@@ -1,10 +1,13 @@
 package org.Fluxoah.treeCutter.utils;
 
-import net.md_5.bungee.api.ChatMessageType;
-import net.md_5.bungee.api.chat.TextComponent;
+import net.kyori.adventure.audience.Audience;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.entity.Player;
 
 public final class ActionBarUtil {
+
+    private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacyAmpersand();
 
     private ActionBarUtil() {
     }
@@ -13,6 +16,9 @@ public final class ActionBarUtil {
         if (message == null || message.isBlank()) {
             return;
         }
-        player.spigot().sendMessage(ChatMessageType.ACTION_BAR, TextComponent.fromLegacyText(message));
+        Component component = LEGACY.deserialize(message);
+        if (player instanceof Audience audience) {
+            audience.sendActionBar(component);
+        }
     }
 }

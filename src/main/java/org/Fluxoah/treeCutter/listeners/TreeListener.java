@@ -4,6 +4,7 @@ import org.Fluxoah.treeCutter.TreeCutter;
 import org.Fluxoah.treeCutter.managers.*;
 import org.Fluxoah.treeCutter.utils.ActionBarUtil;
 import org.Fluxoah.treeCutter.utils.TreeUtils;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
@@ -112,6 +113,11 @@ public class TreeListener implements Listener {
       }
       treeBlocks = filtered;
 
+      Set<Block> leafBlocks = Set.of();
+      if (config.isCutLeaves()) {
+         leafBlocks = plugin.getWorldGuardHook().filterCannotBreak(player, scanResult.leaves());
+      }
+
       boolean confirmedDurabilityBreak = false;
       int remainingDurability = getRemainingDurability(tool);
       if (shouldConfirm(treeBlocks.size(), remainingDurability)) {
@@ -134,7 +140,7 @@ public class TreeListener implements Listener {
 
       event.setCancelled(true);
 
-      int broken = chopTree(player, treeBlocks, tool, confirmedDurabilityBreak, remainingDurability);
+      int broken = chopTree(player, leafBlocks, treeBlocks, tool, confirmedDurabilityBreak, remainingDurability);
       if (broken > 0) {
          confirmations.remove(player.getUniqueId());
          setCooldown(player);
@@ -149,10 +155,14 @@ public class TreeListener implements Listener {
       notices.cancel(uuid);
    }
 
-   private int chopTree(Player player, Collection<Block> treeBlocks, ItemStack tool, boolean suppressBreakMessage, int durability) {
-      if (treeBlocks.isEmpty()) {
+   private int chopTree(Player player, Collection<Block> leafBlocks, Collection<Block> treeBlocks, ItemStack tool, boolean suppressBreakMessage, int durability) {
+      if (treeBlocks.isEmpty() && leafBlocks.isEmpty()) {
          return 0;
       }
+      for (Block leaf : leafBlocks) {
+         breakBlock(leaf, tool, config.isLeafDropEnabled());
+      }
+
       int limit = (durability <= 0 || config.shouldPreserveDurability()) ? Integer.MAX_VALUE : durability;
       int chopped = 0;
       Map<String, Integer> logsCounted = new HashMap<>();
@@ -160,13 +170,7 @@ public class TreeListener implements Listener {
          Material type = block.getType();
          logsCounted.merge(type.name(), 1, Integer::sum);
 
-         if (config.allowVanillaDrops()) {
-            block.breakNaturally(tool);
-         } else if (!config.shouldDropItems()) {
-            block.getWorld().dropItemNaturally(block.getLocation().add(0.5, 0.35, 0.5), new ItemStack(type));
-         }
-
-         block.setType(Material.AIR, false);
+         breakBlock(block, tool, config.shouldDropItems());
 
          if (++chopped == limit) {
             break;
@@ -178,6 +182,15 @@ public class TreeListener implements Listener {
          handleToolDurability(player, tool, chopped, suppressBreakMessage);
       }
       return chopped;
+   }
+
+   private void breakBlock(Block block, ItemStack tool, boolean dropsEnabled) {
+      if (config.allowVanillaDrops()) {
+         block.breakNaturally(tool);
+      } else if (dropsEnabled) {
+         block.getWorld().dropItemNaturally(block.getLocation().add(0.5, 0.35, 0.5), new ItemStack(block.getType()));
+      }
+      block.setType(Material.AIR, false);
    }
 
    private void handleToolDurability(Player player, ItemStack tool, int blocksBroken, boolean suppressBreakMessage) {
@@ -310,11 +323,6 @@ public class TreeListener implements Listener {
          return baseLoss;
       }
 
-      /*
-            If UNBREAKING is set, then chance (according to wiki) of losing durability for tool is 100%/(level+1)
-            Which means with lvl of 3, chance to LOSE dur is (100%/(3+1)) which is 100%/4 or 25% (or 0.25)
-            So if RANDOM() between 0 and 1 is LESS than 0.25 we "add" damage to item
-       */
       double chance = 1.0 / (unbreakingLevel + 1);
       return (int) ThreadLocalRandom.current().doubles(baseLoss).filter((d) -> d < chance).count();
    }
@@ -329,7 +337,7 @@ public class TreeListener implements Listener {
       }
       ItemMeta meta = tool.getItemMeta();
       if (meta != null && meta.hasDisplayName()) {
-         return meta.getDisplayName();
+         return LegacyComponentSerializer.legacySection().serialize(meta.displayName());
       }
       String raw = tool.getType().name().toLowerCase(Locale.ROOT);
       StringBuilder builder = new StringBuilder();

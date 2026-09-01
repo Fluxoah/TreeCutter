@@ -14,6 +14,7 @@ TreeCutter is a lightweight and configurable Minecraft plugin that allows player
 ## Features
 
 - Instant tree cutting when sneaking and breaking the bottom log.
+- Leaves are felled together with the tree and never consume tool durability (toggleable via `behavior.cut-leaves`).
 - Tool durability handling with Unbreaking support.
 - Durability break confirmation (crouch + break again) with silent confirmed break.
 - Player-made tree blocking with a dedicated toggle: `behavior.block-player-made-trees`.
@@ -22,19 +23,48 @@ TreeCutter is a lightweight and configurable Minecraft plugin that allows player
 - Blacklist system with action-bar warnings and `/tcmsg off` to hide blacklist warnings.
 - Unblacklist action-bar notice, including delivery when the player joins later.
 - Prefix and messages fully configurable through `config.yml` and `messages.yml`.
-- Compatible with Paper, Purpur, and Spigot 1.21+.
+- Compatible with Paper, Purpur, Spigot, and Bukkit on 1.21.x through 26.x, including Folia (regionised scheduling).
 
 ---
 
 ## Installation
 
-1. Download `TreeCutter.jar`.
+1. Download the `TreeCutter-<version>.jar` matching your server's Minecraft version.
 2. Place it in the server's `plugins` folder.
 3. Start the server to generate default config files:
 `config.yml`
 `messages.yml`
 4. Configure options as needed.
 5. Restart the server (or run `/tcadmin reload`) to apply changes.
+
+> One jar is shipped per Minecraft version (see [Building from source](#building-from-source)).
+
+---
+
+## Building from Source
+
+The plugin is built once per supported Minecraft version. Each version folder under
+`version-build/` is a Gradle subproject (`v1_21`, `v1_21_1`, ..., `v26_2`) that compiles
+the **shared** sources in `src/main` against that version's Paper API and emits a
+versioned jar.
+
+```bash
+./gradlew buildAll        # Linux/macOS
+.\gradlew.bat buildAll    # Windows
+```
+
+All jars are collected into `build/libs/TreeCutter-<version>.jar`.
+A single jar works on Paper, Purpur, Spigot, and Bukkit; Folia is detected at
+runtime and uses regionised scheduling through a reflection-based adapter, so no
+separate Folia build is needed.
+
+- Shared plugin code lives in `src/main/java` and `src/main/resources`.
+- Per-version overrides (optional) live in `version-build/<version>/src/main/{java,resources}`.
+- To release a new Minecraft version: append it to `versions` in `settings.gradle`
+  and add its Paper API coordinate + Java release to `versionMeta` in `build.gradle`.
+
+**Supported versions:** 1.21, 1.21.1, 1.21.2, 1.21.3, 1.21.4, 1.21.5, 1.21.6,
+1.21.7, 1.21.8, 1.21.9, 1.21.10, 1.21.11, 26.1, 26.1.1, 26.1.2, 26.2.
 
 ---
 
@@ -115,6 +145,7 @@ behavior:
   cooldown-seconds: 1.0
   confirmation-required: true
   confirmation-time-seconds: 10
+  cut-leaves: true
 
   tree-detection:
     max-leaf-search-radius: 3
@@ -136,6 +167,7 @@ drops:
   drop-items: true
   preserve-tool-durability: false
   allow-vanilla-drops: false
+  leaf-drop-enabled: true
 
 hooks:
   worldguard:
@@ -152,6 +184,13 @@ hooks:
 - Fully customizable player/admin messages.
 - Supports placeholder replacements (`{prefix}`, `{player}`, `{time}`, `{tool}`, `{count}`, etc).
 - Blacklist action-bar warning text is configurable, including `/tcmsg off` hint.
+
+### Config Key Highlights
+
+- `behavior.cut-leaves` (default `true`) - also fell the tree's leaves when cutting. Leaf blocks are removed but never consume tool durability.
+- `drops.leaf-drop-enabled` (default `true`) - whether felled leaves drop as items (only consulted when `drops.allow-vanilla-drops` is `false`).
+- `drops.preserve-tool-durability` (default `false`) - when `true`, cutting never costs durability; leaves are always free.
+- `hooks.worldguard.deny-partial-breaks` (default `true`) - cancel the whole cut if any protected block is inside the tree.
 
 ---
 

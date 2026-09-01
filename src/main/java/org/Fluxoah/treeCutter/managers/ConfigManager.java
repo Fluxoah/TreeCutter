@@ -24,6 +24,8 @@ public class ConfigManager {
     private boolean dropItems;
     private boolean preserveDurability;
     private boolean allowVanillaDrops;
+    private boolean cutLeaves;
+    private boolean leafDropEnabled;
     private boolean confirmationRequired;
     private boolean worldGuardEnabled;
     private boolean denyPartialBreaks;
@@ -70,6 +72,8 @@ public class ConfigManager {
         dropItems = config.getBoolean("drops.drop-items", true);
         preserveDurability = config.getBoolean("drops.preserve-tool-durability", false);
         allowVanillaDrops = config.getBoolean("drops.allow-vanilla-drops", false);
+        cutLeaves = config.getBoolean("behavior.cut-leaves", true);
+        leafDropEnabled = config.getBoolean("drops.leaf-drop-enabled", true);
 
         ConfigurationSection treeDetection = config.getConfigurationSection("behavior.tree-detection");
         if (treeDetection == null) {
@@ -228,6 +232,14 @@ public class ConfigManager {
 
     public boolean allowVanillaDrops() {
         return allowVanillaDrops;
+    }
+
+    public boolean isCutLeaves() {
+        return cutLeaves;
+    }
+
+    public boolean isLeafDropEnabled() {
+        return leafDropEnabled;
     }
 
     public boolean isConfirmationRequired() {
