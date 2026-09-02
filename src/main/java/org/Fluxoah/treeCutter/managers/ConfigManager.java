@@ -68,7 +68,7 @@ public class ConfigManager {
         maxTreeSize = config.getInt("behavior.max-tree-size", 256);
         cooldownSeconds = config.getDouble("behavior.cooldown-seconds", 1.0D);
         confirmationRequired = config.getBoolean("behavior.confirmation-required", true);
-        confirmationTimeSeconds = config.getInt("behavior.confirmation-time-seconds", 10);
+        confirmationTimeSeconds = config.getInt("behavior.confirmation-time-seconds", 7);
         dropItems = config.getBoolean("drops.drop-items", true);
         preserveDurability = config.getBoolean("drops.preserve-tool-durability", false);
         allowVanillaDrops = config.getBoolean("drops.allow-vanilla-drops", false);
@@ -131,7 +131,7 @@ public class ConfigManager {
         changed |= setIfMissing("placed-log-tracking.command-placed", true);
         changed |= setIfMissing("placed-log-tracking.max-fill-volume", 50000);
         changed |= setIfMissing("notifications.blacklist-actionbar-seconds", 10);
-        changed |= setIfMissing("notifications.unblacklist-actionbar-seconds", 10);
+        changed |= setIfMissing("notifications.unblacklist-actionbar-seconds", 7);
         if (changed) {
             plugin.saveConfig();
         }
@@ -184,6 +184,7 @@ public class ConfigManager {
     public void addToBlacklist(UUID uuid) {
         blacklist.add(uuid);
         pendingUnblacklistNotice.remove(uuid);
+        blacklistMessageDisabled.remove(uuid);
         saveState();
     }
 

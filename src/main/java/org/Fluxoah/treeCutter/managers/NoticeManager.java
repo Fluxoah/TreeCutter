@@ -34,6 +34,16 @@ public class NoticeManager {
         showTimedActionBar(player, msg.getMessage("blacklisted"), config.getBlacklistNoticeSeconds());
     }
 
+
+
+
+    public void showBlacklistEnableWarning(Player player) {
+        if (player == null || !player.isOnline() || !config.isBlacklisted(player.getUniqueId())) {
+            return;
+        }
+        showTimedActionBar(player, msg.getMessage("blacklisted-enable"), config.getBlacklistNoticeSeconds());
+    }
+
     public void notifyUnblacklisted(UUID playerId) {
         Player online = plugin.getServer().getPlayer(playerId);
         if (online != null && online.isOnline()) {

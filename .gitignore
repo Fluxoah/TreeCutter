@@ -6,7 +6,6 @@ build/
 bin/
 out/
 target/
-version-build/
 
 # Java
 *.class

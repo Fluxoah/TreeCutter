@@ -16,10 +16,11 @@ TreeCutter is a lightweight and configurable Minecraft plugin that allows player
 - Instant tree cutting when sneaking and breaking the bottom log.
 - Leaves are felled together with the tree and never consume tool durability (toggleable via `behavior.cut-leaves`).
 - Tool durability handling with Unbreaking support.
-- Durability break confirmation (crouch + break again) with silent confirmed break.
+- Durability break confirmation (crouch + break again) with silent confirmed break; the on-screen warning lasts a configurable `behavior.confirmation-time-seconds` (default 7s).
+- Leaf decay matches vanilla: leaves only decay when the whole trunk is felled and lose all nearby log support, dropping their natural drops (nothing/stick/apple for oak).
 - Player-made tree blocking with a dedicated toggle: `behavior.block-player-made-trees`.
 - Tracking for player-placed and command-placed logs (`setblock` / `fill`) with configurable max fill volume.
-- WorldGuard compatibility with strict block-break checks and optional plugin flag support.
+- WorldGuard compatibility with strict block-break checks and a per-region `treecutter` flag (`allow` = plugin works, `deny` = disabled in that region).
 - Blacklist system with action-bar warnings and `/tcmsg off` to hide blacklist warnings.
 - Unblacklist action-bar notice, including delivery when the player joins later.
 - Prefix and messages fully configurable through `config.yml` and `messages.yml`.
@@ -29,7 +30,8 @@ TreeCutter is a lightweight and configurable Minecraft plugin that allows player
 
 ## Installation
 
-1. Download the `TreeCutter-<version>.jar` matching your server's Minecraft version.
+1. Download the `TreeCutter-universal.jar` (works on every 1.21.x through 26.x server)
+   or a version-specific `TreeCutter-<version>.jar`.
 2. Place it in the server's `plugins` folder.
 3. Start the server to generate default config files:
 `config.yml`
@@ -37,15 +39,15 @@ TreeCutter is a lightweight and configurable Minecraft plugin that allows player
 4. Configure options as needed.
 5. Restart the server (or run `/tcadmin reload`) to apply changes.
 
-> One jar is shipped per Minecraft version (see [Building from source](#building-from-source)).
+> A universal jar is shipped in addition to the per-version jars (see [Building from source](#building-from-source)).
 
 ---
 
 ## Building from Source
 
-The plugin is built once per supported Minecraft version. Each version folder under
-`version-build/` is a Gradle subproject (`v1_21`, `v1_21_1`, ..., `v26_2`) that compiles
-the **shared** sources in `src/main` against that version's Paper API and emits a
+The plugin is built once per supported Minecraft version. Each version is a Gradle
+subproject (`v1_21`, `v1_21_1`, ..., `v26_2`, `vuniversal`) that compiles the
+**shared** sources in `src/main` against that version's Paper API and emits a
 versioned jar.
 
 ```bash
@@ -53,13 +55,18 @@ versioned jar.
 .\gradlew.bat buildAll    # Windows
 ```
 
-All jars are collected into `build/libs/TreeCutter-<version>.jar`.
-A single jar works on Paper, Purpur, Spigot, and Bukkit; Folia is detected at
-runtime and uses regionised scheduling through a reflection-based adapter, so no
-separate Folia build is needed.
+All jars are collected into `build/libs/1.21.x/`, `build/libs/26.x/`, and
+`build/libs/universal/`. The per-version jars are each compiled against their own
+Paper API; `TreeCutter-universal.jar` is compiled once against the oldest
+supported API (1.21) and runs on every version from 1.21.x through 26.x. Every
+jar runs on Paper, Purpur, Spigot, and Bukkit; Folia is detected at runtime and
+uses regionised scheduling through a reflection-based adapter, so no separate
+Folia build is needed. Everything generated (subproject scaffolding, build output,
+jars) lives inside `build/` — nothing is produced elsewhere in the repository.
 
 - Shared plugin code lives in `src/main/java` and `src/main/resources`.
-- Per-version overrides (optional) live in `version-build/<version>/src/main/{java,resources}`.
+- Per-version overrides (optional) live in `build/subprojects/<version>/src/main/{java,resources}`
+  (these are gitignored and recreated on demand).
 - To release a new Minecraft version: append it to `versions` in `settings.gradle`
   and add its Paper API coordinate + Java release to `versionMeta` in `build.gradle`.
 
@@ -102,11 +109,13 @@ separate Folia build is needed.
 - `treecutter.use` -> Allows cutting trees
 - `treecutter.command.tc` -> Base access to `/tc`
 - `treecutter.command.tcmsg` -> Access to `/tcmsg`
+- `treecutter.command.tc.*` -> Grants every `/tc` sub-command (handy with LuckPerms)
 - `treecutter.command.tc.on` -> Access to `/tc on`
 - `treecutter.command.tc.off` -> Access to `/tc off`
 - `treecutter.command.tc.status` -> Access to `/tc status`
 - `treecutter.command.tc.help` -> Access to `/tc help`
 - `treecutter.command.tcadmin` -> Base access to `/tcadmin`
+- `treecutter.command.tcadmin.*` -> Grants every `/tcadmin` sub-command (handy with LuckPerms)
 - `treecutter.command.tcadmin.on` -> Access to `/tcadmin on`
 - `treecutter.command.tcadmin.off` -> Access to `/tcadmin off`
 - `treecutter.command.tcadmin.reload` -> Access to `/tcadmin reload`
@@ -116,6 +125,8 @@ separate Folia build is needed.
 - `treecutter.bypass.worldguard` -> Bypass WorldGuard checks
 
 > Permissions are fully enforced with LuckPerms. OP fallback only applies if LuckPerms is not installed.
+> Player-name suggestions (including offline players, like `/ban`) are shown for
+> `/tcadmin check <player>` and `/tcadmin blacklist add|remove <player>`.
 
 ---
 
@@ -144,7 +155,7 @@ behavior:
   max-tree-size: 256
   cooldown-seconds: 1.0
   confirmation-required: true
-  confirmation-time-seconds: 10
+  confirmation-time-seconds: 7
   cut-leaves: true
 
   tree-detection:
@@ -187,10 +198,11 @@ hooks:
 
 ### Config Key Highlights
 
-- `behavior.cut-leaves` (default `true`) - also fell the tree's leaves when cutting. Leaf blocks are removed but never consume tool durability.
-- `drops.leaf-drop-enabled` (default `true`) - whether felled leaves drop as items (only consulted when `drops.allow-vanilla-drops` is `false`).
+- `behavior.cut-leaves` (default `true`) - also fell the tree's leaves when cutting. Leaves only decay once the whole trunk is felled and only when no log supports them anymore (vanilla leaf-decay rule), so leaves of a neighbouring tree that merely touch are never removed. They never consume tool durability.
+- `drops.leaf-drop-enabled` (default `true`) - whether felled leaves drop their natural vanilla drops (nothing, a stick, an apple for oak, ...). If `false`, felled leaves drop nothing.
 - `drops.preserve-tool-durability` (default `false`) - when `true`, cutting never costs durability; leaves are always free.
 - `hooks.worldguard.deny-partial-breaks` (default `true`) - cancel the whole cut if any protected block is inside the tree.
+- `hooks.worldguard` - per-region control via the custom `treecutter` flag: `/rg flag <region> treecutter allow` makes the plugin work there, `deny` disables it there (default: allow).
 
 ---
 

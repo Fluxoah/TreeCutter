@@ -1,3 +1,5 @@
+# Master switch. When false Tree Cutter is disabled for the whole server and every
+# command responds with "the plugin has been disabled". Same as /tcadmin server off.
 enabled: true
 
 disabled-players: []
@@ -13,7 +15,9 @@ behavior:
   max-tree-size: 256
   cooldown-seconds: 1.0
   confirmation-required: true
-  confirmation-time-seconds: 10
+  # How many seconds the "your tool is about to break" warning stays on screen,
+  # and how long you have to crouch + break again to confirm the cut.
+  confirmation-time-seconds: 7
   # Whether leaves are felled together with the tree.
   cut-leaves: true
 
@@ -30,20 +34,28 @@ placed-log-tracking:
   max-fill-volume: 50000
 
 notifications:
+  # How long the "you are blacklisted" warning stays on the action bar.
   blacklist-actionbar-seconds: 10
-  unblacklist-actionbar-seconds: 10
+  # How long the "you are no longer blacklisted" message stays on the action bar.
+  unblacklist-actionbar-seconds: 7
 
 drops:
   drop-items: true
   preserve-tool-durability: false
   allow-vanilla-drops: false
-  # Whether felled leaves drop as items (leaves never consume tool durability).
+  # Whether felled leaves drop their natural vanilla drops (nothing, a stick, an
+  # apple for oak, azalea, ...) exactly like leaves that decay in vanilla. Felled
+  # leaves never consume tool durability. If false, felled leaves drop nothing.
   leaf-drop-enabled: true
 
 hooks:
   worldguard:
     enabled: true
     deny-partial-breaks: true
+    # Per-region control via the custom 'treecutter' flag:
+    #   /rg flag <region> treecutter allow   -> plugin works in that region
+    #   /rg flag <region> treecutter deny    -> plugin does not work in that region
+    # A region with no flag inherits the default (allow).
   placeholderapi:
     enabled: true
 

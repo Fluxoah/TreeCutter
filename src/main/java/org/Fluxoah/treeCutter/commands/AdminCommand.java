@@ -44,6 +44,12 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         }
 
         String sub = args.length == 0 ? "help" : args[0].toLowerCase(Locale.ROOT);
+
+        if (!config.isServerEnabled() && !isServerToggleSubcommand(sub)) {
+            sender.sendMessage(msg.getMessage("plugin-disabled"));
+            return true;
+        }
+
         if (!isKnownSubcommand(sub)) {
             sendAdminHelp(sender);
             return true;
@@ -57,12 +63,61 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         switch (sub) {
             case "on" -> handleServerToggle(sender, true);
             case "off" -> handleServerToggle(sender, false);
+            case "server" -> handleServer(sender, args);
+            case "status" -> handleStatus(sender, args);
             case "reload" -> handleReload(sender);
             case "blacklist" -> handleBlacklist(sender, args);
             case "check" -> handleCheck(sender, args);
             default -> sendAdminHelp(sender);
         }
         return true;
+    }
+
+    private boolean isServerToggleSubcommand(String sub) {
+        return sub.equals("server") || sub.equals("on") || sub.equals("off");
+    }
+
+    private void handleServer(CommandSender sender, String[] args) {
+        if (args.length < 2) {
+            sender.sendMessage(config.isServerEnabled()
+                    ? msg.getMessage("server-status-enabled")
+                    : msg.getMessage("server-status-disabled"));
+            return;
+        }
+        switch (args[1].toLowerCase(Locale.ROOT)) {
+            case "on" -> handleServerToggle(sender, true);
+            case "off" -> handleServerToggle(sender, false);
+            default -> sender.sendMessage(msg.getMessage("usage-tcadmin-server"));
+        }
+    }
+
+    private void handleStatus(CommandSender sender, String[] args) {
+        String name;
+        UUID uuid;
+        if (args.length >= 2) {
+            OfflinePlayer target = Bukkit.getOfflinePlayer(args[1]);
+            if (!target.hasPlayedBefore() && !target.isOnline()) {
+                sender.sendMessage(msg.getMessage("player-not-found"));
+                return;
+            }
+            uuid = target.getUniqueId();
+            name = readableName(target, args[1]);
+        } else {
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage(msg.getMessage("usage-tcadmin-status"));
+                return;
+            }
+            uuid = player.getUniqueId();
+            name = player.getName();
+        }
+
+        if (config.isBlacklisted(uuid)) {
+            sender.sendMessage(msg.format("admin-status-blacklisted", "player", name));
+            return;
+        }
+        sender.sendMessage(config.isPlayerDisabled(uuid)
+                ? msg.format("admin-status-disabled", "player", name)
+                : msg.format("admin-status-enabled", "player", name));
     }
 
     private void handleServerToggle(CommandSender sender, boolean enabled) {
@@ -209,7 +264,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
 
     private boolean isKnownSubcommand(String subCommand) {
         return switch (subCommand) {
-            case "on", "off", "reload", "blacklist", "check", "help" -> true;
+            case "on", "off", "server", "status", "reload", "blacklist", "check", "help" -> true;
             default -> false;
         };
     }
@@ -259,10 +314,20 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         }
 
         if (args.length == 1) {
-            return Stream.of("on", "off", "reload", "blacklist", "check", "help")
+            return Stream.of("on", "off", "server", "status", "reload", "blacklist", "check", "help")
                     .filter(sub -> !(sender instanceof Player player) || perm.canUseAdminSubcommand(player, sub))
                     .filter(sub -> sub.startsWith(args[0].toLowerCase(Locale.ROOT)))
                     .collect(ArrayList::new, ArrayList::add, ArrayList::addAll);
+        }
+
+        if (args.length == 2 && args[0].equalsIgnoreCase("server")) {
+            return Stream.of("on", "off")
+                    .filter(sub -> sub.startsWith(args[1].toLowerCase(Locale.ROOT)))
+                    .collect(ArrayList::new, ArrayList::add, ArrayList::addAll);
+        }
+
+        if (args.length == 2 && args[0].equalsIgnoreCase("status")) {
+            return suggestPlayers(args[1]);
         }
 
         if (args.length == 2 && args[0].equalsIgnoreCase("blacklist")) {
@@ -273,19 +338,51 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
 
         if (args.length == 3 && args[0].equalsIgnoreCase("blacklist")
                 && (args[1].equalsIgnoreCase("add") || args[1].equalsIgnoreCase("remove"))) {
-            return Bukkit.getOnlinePlayers().stream()
-                    .map(Player::getName)
-                    .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(args[2].toLowerCase(Locale.ROOT)))
-                    .collect(ArrayList::new, ArrayList::add, ArrayList::addAll);
+            return suggestPlayers(args[2]);
         }
 
         if (args.length == 2 && args[0].equalsIgnoreCase("check")) {
-            return Bukkit.getOnlinePlayers().stream()
-                    .map(Player::getName)
-                    .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(args[1].toLowerCase(Locale.ROOT)))
-                    .collect(ArrayList::new, ArrayList::add, ArrayList::addAll);
+            return suggestPlayers(args[1]);
         }
 
         return Collections.emptyList();
+    }
+
+
+
+    private List<String> suggestPlayers(String prefix) {
+        String lowerPrefix = prefix.toLowerCase(Locale.ROOT);
+        java.util.Set<String> names = new java.util.HashSet<>(offlineNameCache);
+        Bukkit.getOnlinePlayers().forEach(player -> names.add(player.getName()));
+        refreshOfflinePlayerCache();
+        return names.stream()
+                .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(lowerPrefix))
+                .sorted()
+                .collect(ArrayList::new, ArrayList::add, ArrayList::addAll);
+    }
+
+
+
+
+    private static final long OFFLINE_CACHE_TTL_MILLIS = 60_000L;
+
+    private volatile List<String> offlineNameCache = Collections.emptyList();
+
+    private long offlineCacheRefreshedAt = 0L;
+
+    private synchronized void refreshOfflinePlayerCache() {
+        long now = System.currentTimeMillis();
+        if (now - offlineCacheRefreshedAt < OFFLINE_CACHE_TTL_MILLIS) {
+            return;
+        }
+        offlineCacheRefreshedAt = now;
+        java.util.Set<String> names = new java.util.HashSet<>(offlineNameCache);
+        for (OfflinePlayer offline : Bukkit.getOfflinePlayers()) {
+            String name = offline.getName();
+            if (name != null) {
+                names.add(name);
+            }
+        }
+        offlineNameCache = new ArrayList<>(names);
     }
 }

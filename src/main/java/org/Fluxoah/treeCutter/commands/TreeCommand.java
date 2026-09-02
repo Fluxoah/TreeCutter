@@ -44,7 +44,12 @@ public class TreeCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        String subCommand = args.length == 0 ? "help" : args[0].toLowerCase(Locale.ROOT);
+        if (!config.isServerEnabled()) {
+            player.sendMessage(msg.getMessage("plugin-disabled"));
+            return true;
+        }
+
+        String subCommand = args.length == 0 ? "status" : args[0].toLowerCase(Locale.ROOT);
         if (!isKnownSubcommand(subCommand)) {
             sendUsage(player);
             return true;
@@ -67,7 +72,7 @@ public class TreeCommand implements CommandExecutor, TabCompleter {
 
     private void enable(Player player) {
         if (config.isBlacklisted(player.getUniqueId())) {
-            notices.showBlacklistWarning(player);
+            notices.showBlacklistEnableWarning(player);
             return;
         }
 
@@ -98,10 +103,6 @@ public class TreeCommand implements CommandExecutor, TabCompleter {
     }
 
     private void sendStatus(Player player) {
-        if (!config.isServerEnabled()) {
-            player.sendMessage(msg.getMessage("plugin-disabled"));
-            return;
-        }
         if (config.isBlacklisted(player.getUniqueId())) {
             player.sendMessage(msg.getMessage("blacklisted"));
             return;
@@ -110,11 +111,9 @@ public class TreeCommand implements CommandExecutor, TabCompleter {
             player.sendMessage(msg.getMessage("no-permission"));
             return;
         }
-        if (config.isPlayerDisabled(player.getUniqueId())) {
-            player.sendMessage(msg.getMessage("player-disabled"));
-            return;
-        }
-        player.sendMessage(msg.getMessage("tc-enabled"));
+        player.sendMessage(config.isPlayerDisabled(player.getUniqueId())
+                ? msg.getMessage("status-disabled")
+                : msg.getMessage("status-enabled"));
     }
 
     private void sendHelp(Player player) {

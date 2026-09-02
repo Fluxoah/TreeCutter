@@ -41,6 +41,15 @@ permissions:
   treecutter.command.tc.help:
     description: Allows /tc help.
     default: false
+  treecutter.command.tc.*:
+    description: Grants every /tc sub-command.
+    default: false
+    children:
+      treecutter.command.tc: true
+      treecutter.command.tc.on: true
+      treecutter.command.tc.off: true
+      treecutter.command.tc.status: true
+      treecutter.command.tc.help: true
   treecutter.command.tcadmin:
     description: Allows use of /tcadmin.
     default: false
@@ -62,6 +71,17 @@ permissions:
   treecutter.command.tcadmin.help:
     description: Allows /tcadmin help.
     default: false
+  treecutter.command.tcadmin.*:
+    description: Grants every /tcadmin sub-command.
+    default: false
+    children:
+      treecutter.command.tcadmin: true
+      treecutter.command.tcadmin.on: true
+      treecutter.command.tcadmin.off: true
+      treecutter.command.tcadmin.reload: true
+      treecutter.command.tcadmin.blacklist: true
+      treecutter.command.tcadmin.check: true
+      treecutter.command.tcadmin.help: true
   treecutter.bypass.worldguard:
     description: Bypass WorldGuard protection checks for tree felling.
     default: false

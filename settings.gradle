@@ -7,20 +7,25 @@ pluginManagement {
 
 rootProject.name = 'TreeCutter'
 
-// Every Minecraft release version from 1.21.x through the 26.x line (as of this build).
-// The 1.x line ended at 1.21.11; from 2026 Minecraft uses the YY.D.H numbering.
+
+
+
+
 def versions = [
     '1.21', '1.21.1', '1.21.2', '1.21.3', '1.21.4', '1.21.5', '1.21.6',
     '1.21.7', '1.21.8', '1.21.9', '1.21.10', '1.21.11',
-    '26.1', '26.1.1', '26.1.2', '26.2'
+    '26.1', '26.1.1', '26.1.2', '26.2',
+    'universal'
 ]
 
-// Each version is a subproject (v1_21, v26_2, ...) whose project directory lives
-// under version-build/<version> and may hold per-version source overlays.
+
+
+
+
 versions.each { version ->
     def name = "v${version.replace('.', '_')}"
     include ":$name"
-    def projectDir = file("version-build/${version}")
+    def projectDir = file("${rootDir}/build/subprojects/${version}")
     projectDir.mkdirs()
     project(":$name").projectDir = projectDir
 }

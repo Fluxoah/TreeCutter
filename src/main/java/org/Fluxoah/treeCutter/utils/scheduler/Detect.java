@@ -7,7 +7,10 @@ public final class Detect {
     static {
         boolean folia = false;
         try {
-            Class.forName("io.papermc.paper.threadedregions.RegionizedServerInitEvent");
+
+
+
+            Class.forName("io.papermc.paper.threadedregions.RegionizedServer");
             folia = true;
         } catch (ClassNotFoundException ignored) {
         }

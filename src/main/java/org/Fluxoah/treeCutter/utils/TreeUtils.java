@@ -4,7 +4,6 @@ import org.Fluxoah.treeCutter.managers.ConfigManager;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
-import org.bukkit.block.BlockFace;
 
 import java.util.*;
 
@@ -14,18 +13,27 @@ public final class TreeUtils {
          .comparingInt(Block::getY)
          .thenComparingInt(Block::getX)
          .thenComparingInt(Block::getZ);
-   private static final BlockFace[] LOG_SCAN_DIRECTIONS = {
-         BlockFace.UP,
-         BlockFace.DOWN,
-         BlockFace.NORTH,
-         BlockFace.SOUTH,
-         BlockFace.EAST,
-         BlockFace.WEST,
-         BlockFace.NORTH_EAST,
-         BlockFace.NORTH_WEST,
-         BlockFace.SOUTH_EAST,
-         BlockFace.SOUTH_WEST
+
+
+
+
+   private static final int[][] LOG_SCAN_OFFSETS = {
+         {0, 1, 0}, {0, -1, 0},
+         {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1},
+         {1, 0, 1}, {1, 0, -1}, {-1, 0, 1}, {-1, 0, -1},
+         {1, 1, 0}, {1, -1, 0}, {-1, 1, 0}, {-1, -1, 0},
+         {0, 1, 1}, {0, 1, -1}, {0, -1, 1}, {0, -1, -1},
+         {1, 1, 1}, {1, 1, -1}, {-1, 1, 1}, {-1, 1, -1},
+         {1, -1, 1}, {1, -1, -1}, {-1, -1, 1}, {-1, -1, -1}
    };
+
+
+
+
+
+
+
+public static final int LEAF_DECAY_RADIUS = 2;
 
    private TreeUtils() {
    }
@@ -71,8 +79,8 @@ public final class TreeUtils {
 
          leafCount += countNearbyLeaves(current, config);
 
-         for (BlockFace face : LOG_SCAN_DIRECTIONS) {
-            Block relative = current.getRelative(face);
+         for (int[] offset : LOG_SCAN_OFFSETS) {
+            Block relative = current.getRelative(offset[0], offset[1], offset[2]);
             if (!config.getLogTypes().contains(relative.getType())) {
                continue;
             }
@@ -130,6 +138,26 @@ public final class TreeUtils {
       return count;
    }
 
+
+   public static boolean hasLogNearby(Block leaf, ConfigManager config) {
+
+
+      for (int distance = 1; distance <= LEAF_DECAY_RADIUS; distance++) {
+         if (isLogAt(leaf, config, 0, distance, 0)
+               || isLogAt(leaf, config, 0, -distance, 0)
+               || isLogAt(leaf, config, distance, 0, 0)
+               || isLogAt(leaf, config, -distance, 0, 0)
+               || isLogAt(leaf, config, 0, 0, distance)
+               || isLogAt(leaf, config, 0, 0, -distance)) {
+            return true;
+         }
+      }
+      return false;
+   }
+
+   private static boolean isLogAt(Block leaf, ConfigManager config, int dx, int dy, int dz) {
+      return config.getLogTypes().contains(leaf.getRelative(dx, dy, dz).getType());
+   }
 
    public record TreeScanResult(Set<Block> blocks, boolean validTree, boolean tooLarge, boolean naturalMismatch, Set<Block> leaves) {
       public static TreeScanResult invalid() {

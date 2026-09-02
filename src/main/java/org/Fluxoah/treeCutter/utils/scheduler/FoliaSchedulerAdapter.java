@@ -24,6 +24,7 @@ public final class FoliaSchedulerAdapter implements SchedulerAdapter {
 
     private final Method asyncRunNow;
     private final Method asyncRunAtFixedRate;
+    private final boolean asyncRunAtFixedRateConsumer;
 
     private final Method playerGetScheduler;
     private final Method entityRunAtFixedRate;
@@ -40,45 +41,32 @@ public final class FoliaSchedulerAdapter implements SchedulerAdapter {
             this.asyncScheduler = serverClass.getMethod("getAsyncScheduler").invoke(server);
 
             Class<?> globalCls = globalScheduler.getClass();
-            Method gRun = null;
-            Method gRunDelayed = null;
-            Method gRunAtFixedRate = null;
-            Method gExecute = null;
-            for (Method method : globalCls.getMethods()) {
-                if (!method.getDeclaringClass().getName().startsWith(SCHEDULER_PACKAGE)) {
-                    continue;
-                }
-                switch (method.getName()) {
-                    case "run":
-                        if (gRun == null) gRun = method;
-                        break;
-                    case "runDelayed":
-                        if (gRunDelayed == null) gRunDelayed = method;
-                        break;
-                    case "runAtFixedRate":
-                        if (gRunAtFixedRate == null) gRunAtFixedRate = method;
-                        break;
-                    case "execute":
-                        if (gExecute == null) gExecute = method;
-                        break;
-                    default:
-                        break;
-                }
-            }
-            this.globalRun = gRun;
-            this.globalRunDelayed = gRunDelayed;
-            this.globalRunAtFixedRate = gRunAtFixedRate;
-            this.globalExecute = gExecute;
+            this.globalExecute = firstMethod(globalCls, "execute", params(Plugin.class, Runnable.class));
+            this.globalRun = firstMethod(globalCls, "run",
+                    params(Plugin.class, Consumer.class),
+                    params(Plugin.class, Runnable.class));
+            this.globalRunDelayed = firstMethod(globalCls, "runDelayed",
+                    params(Plugin.class, Consumer.class, long.class),
+                    params(Plugin.class, Runnable.class, long.class));
+            this.globalRunAtFixedRate = firstMethod(globalCls, "runAtFixedRate",
+                    params(Plugin.class, Consumer.class, long.class, long.class),
+                    params(Plugin.class, Runnable.class, long.class, long.class));
 
             Class<?> asyncCls = asyncScheduler.getClass();
-            this.asyncRunNow = method(asyncCls, "runNow", Plugin.class, Runnable.class);
-            this.asyncRunAtFixedRate = method(asyncCls, "runAtFixedRate",
-                    Plugin.class, Runnable.class, long.class, TimeUnit.class, long.class, TimeUnit.class);
+            this.asyncRunNow = firstMethod(asyncCls, "runNow",
+                    params(Plugin.class, Consumer.class),
+                    params(Plugin.class, Runnable.class));
+
+            this.asyncRunAtFixedRate = firstMethod(asyncCls, "runAtFixedRate",
+                    params(Plugin.class, Consumer.class, long.class, long.class, TimeUnit.class),
+                    params(Plugin.class, Runnable.class, long.class, TimeUnit.class, long.class, TimeUnit.class));
+            this.asyncRunAtFixedRateConsumer = asyncRunAtFixedRate.getParameterTypes()[1] != Runnable.class;
 
             this.playerGetScheduler = Player.class.getMethod("getScheduler");
             Class<?> entitySchedulerCls = Class.forName(SCHEDULER_PACKAGE + ".EntityScheduler");
-            this.entityRunAtFixedRate = method(entitySchedulerCls, "runAtFixedRate",
-                    Plugin.class, Consumer.class, Runnable.class, long.class, long.class);
+            this.entityRunAtFixedRate = firstMethod(entitySchedulerCls, "runAtFixedRate",
+                    params(Plugin.class, Consumer.class, Runnable.class, long.class, long.class),
+                    params(Plugin.class, Runnable.class, Runnable.class, long.class, long.class));
 
             this.scheduledTaskCancel = Class.forName(SCHEDULER_PACKAGE + ".ScheduledTask").getMethod("cancel");
         } catch (Exception ex) {
@@ -86,8 +74,30 @@ public final class FoliaSchedulerAdapter implements SchedulerAdapter {
         }
     }
 
-    private static Method method(Class<?> type, String name, Class<?>... params) throws NoSuchMethodException {
-        return type.getMethod(name, params);
+    private static Class<?>[] params(Class<?>... types) {
+        return types;
+    }
+
+
+
+
+    private static Object taskArg(Method method, Runnable task) {
+        Class<?> paramType = method.getParameterTypes()[1];
+        if (paramType.equals(Runnable.class)) {
+            return task;
+        }
+        return (Consumer<Object>) ignored -> task.run();
+    }
+
+    private static Method firstMethod(Class<?> type, String name, Class<?>[]... candidates)
+            throws NoSuchMethodException {
+        for (Class<?>[] candidate : candidates) {
+            try {
+                return type.getMethod(name, candidate);
+            } catch (NoSuchMethodException ignored) {
+            }
+        }
+        throw new NoSuchMethodException(type.getName() + "." + name);
     }
 
     @Override
@@ -101,8 +111,7 @@ public final class FoliaSchedulerAdapter implements SchedulerAdapter {
             if (globalExecute != null) {
                 globalExecute.invoke(globalScheduler, plugin, task);
             } else if (globalRun != null) {
-                Consumer<Object> consumer = ignored -> task.run();
-                globalRun.invoke(globalScheduler, plugin, consumer);
+                globalRun.invoke(globalScheduler, plugin, taskArg(globalRun, task));
             } else {
                 throw new IllegalStateException("GlobalRegionScheduler has no run/execute method");
             }
@@ -114,7 +123,7 @@ public final class FoliaSchedulerAdapter implements SchedulerAdapter {
     @Override
     public void runAsync(Runnable task) {
         try {
-            asyncRunNow.invoke(asyncScheduler, plugin, task);
+            asyncRunNow.invoke(asyncScheduler, plugin, taskArg(asyncRunNow, task));
         } catch (IllegalAccessException | InvocationTargetException ex) {
             throw new RuntimeException("Failed to schedule async task", ex);
         }
@@ -122,20 +131,31 @@ public final class FoliaSchedulerAdapter implements SchedulerAdapter {
 
     @Override
     public Task runGlobalLater(Runnable task, long delayTicks) {
-        Consumer<Object> consumer = ignored -> task.run();
-        return wrapInvoke(() -> globalRunDelayed.invoke(globalScheduler, plugin, consumer, delayTicks));
+        Object arg = taskArg(globalRunDelayed, task);
+        return wrapInvoke(() -> globalRunDelayed.invoke(globalScheduler, plugin, arg, delayTicks));
     }
 
     @Override
     public Task runGlobalTimer(Runnable task, long delayTicks, long periodTicks) {
-        Consumer<Object> consumer = ignored -> task.run();
-        return wrapInvoke(() -> globalRunAtFixedRate.invoke(globalScheduler, plugin, consumer, delayTicks, periodTicks));
+        Object arg = taskArg(globalRunAtFixedRate, task);
+        return wrapInvoke(() -> globalRunAtFixedRate.invoke(globalScheduler, plugin, arg, delayTicks, periodTicks));
     }
 
     @Override
     public Task runAsyncTimer(Runnable task, long delayTicks, long periodTicks) {
-        return wrapInvoke(() -> asyncRunAtFixedRate.invoke(asyncScheduler, plugin, task,
-                delayTicks * 50L, TimeUnit.MILLISECONDS, periodTicks * 50L, TimeUnit.MILLISECONDS));
+        long delayMilliseconds = delayTicks * 50L;
+        long periodMilliseconds = periodTicks * 50L;
+        Object arg = taskArg(asyncRunAtFixedRate, task);
+        return wrapInvoke(() -> {
+            if (asyncRunAtFixedRateConsumer) {
+
+                return asyncRunAtFixedRate.invoke(asyncScheduler, plugin, arg,
+                        delayMilliseconds, periodMilliseconds, TimeUnit.MILLISECONDS);
+            }
+
+            return asyncRunAtFixedRate.invoke(asyncScheduler, plugin, arg,
+                    delayMilliseconds, TimeUnit.MILLISECONDS, periodMilliseconds, TimeUnit.MILLISECONDS);
+        });
     }
 
     @Override

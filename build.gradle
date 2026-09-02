@@ -1,14 +1,14 @@
-// TreeCutter - multi-version build
-//
-// The shared plugin code lives in src/main (see the `sharedSource` dirs below).
-// Every Minecraft release version from 1.21.x through the 26.x line is built as
-// its own subproject (v1_21, v26_2, ...), compiled against the matching Paper API
-// artifact and output as build/libs/TreeCutter-<mc>.jar.
-//
-// Because the code is compiled against paper-api only (available for every
-// supported version, unlike folia-api), the very same jar runs on Paper, Purpur,
-// Spigot, Bukkit and Folia. Folia is handled at runtime through a reflection based
-// scheduler abstraction (see org.Fluxoah.treeCutter.utils.scheduler).
+
+
+
+
+
+
+
+
+
+
+
 
 plugins {
     id 'base'
@@ -16,13 +16,13 @@ plugins {
 
 defaultTasks 'buildAll'
 
-// ---------------------------------------------------------------------------
-// Version metadata: Minecraft version -> Paper API coordinate, Java release.
-// ---------------------------------------------------------------------------
-// Note: 1.21.2 has no dedicated paper-api artifact (Paper served it via the
-// 1.21.3 API), and there are no 26.0 or 26.1.0 releases. For the 26.x line we use
-// the first stable API build of each drop as the compilation target, since it is
-// binary-compatible with the patch variants of the same drop.
+
+
+
+
+
+
+
 def versionMeta = [
     '1.21'    : [api: '1.21-R0.1-SNAPSHOT',          java: 21],
     '1.21.1'  : [api: '1.21.1-R0.1-SNAPSHOT',        java: 21],
@@ -40,9 +40,11 @@ def versionMeta = [
     '26.1.1'  : [api: '26.1.2.build.53-stable',      java: 25],
     '26.1.2'  : [api: '26.1.2.build.53-stable',      java: 25],
     '26.2'    : [api: '26.2.build.83-stable',        java: 25],
+
+    'universal' : [api: '1.21-R0.1-SNAPSHOT',        java: 21],
 ]
 
-// Shared source + resources live at the repo root in src/main.
+
 def sharedJava = file('src/main/java')
 def sharedResources = file('src/main/resources')
 
@@ -57,12 +59,15 @@ subprojects {
     group = 'org.Fluxoah'
     version = rootProject.ext.pluginVersion
 
-    // Derive the Minecraft version from the subproject name: v1_21 -> 1.21
-    def mcVersion = project.name.replace('v', '').replace('_', '.')
+
+    def mcVersion = project.name.replaceFirst('^v', '').replace('_', '.')
     def meta = rootProject.ext.versionMeta[mcVersion]
     if (meta == null) {
         throw new org.gradle.api.GradleException("No metadata defined for Minecraft version ${mcVersion}")
     }
+
+
+
 
     def sharedRes = rootProject.ext.sharedResources
 
@@ -88,10 +93,10 @@ subprojects {
         compileOnly 'me.clip:placeholderapi:2.11.6'
     }
 
-    // The 26.x line ships a newer Paper API whose library versions are newer than
-    // the (older, compileOnly) WorldGuard/WorldEdit transitive constraints. WorldGuard
-    // is compileOnly and is never bundled, so it is safe to let the Paper API versions
-    // win for the 26.x builds.
+
+
+
+
     if (meta.java == 25) {
         configurations.configureEach {
             resolutionStrategy.force(
@@ -111,8 +116,8 @@ subprojects {
 
     java {
         toolchain {
-            // We compile against the JDK 25 toolchain for the whole build; the
-            // --release flag below keeps bytecode compatible with each target.
+
+
             languageVersion = JavaLanguageVersion.of(25)
         }
     }
@@ -126,7 +131,7 @@ subprojects {
     sourceSets {
         main {
             java {
-                // Shared code, then any per-version overlay from version-build/<mc>/src.
+
                 srcDir rootProject.ext.sharedJava
                 def overlay = file("${projectDir}/src/main/java")
                 if (overlay.exists()) {
@@ -135,7 +140,7 @@ subprojects {
             }
             resources {
                 srcDir(sharedRes)
-                // plugin.yml is generated per-version by generatePluginYml.
+
                 exclude 'plugin.yml'
                 def overlayRes = file("${projectDir}/src/main/resources")
                 if (overlayRes.exists()) {
@@ -145,22 +150,26 @@ subprojects {
         }
     }
 
-    // Generate the per-version plugin.yml from the shared template.
+
     def generatedResources = layout.buildDirectory.dir('generated/resources/main')
     sourceSets.main.output.dir(generatedResources)
 
     task generatePluginYml {
-        inputs.file(new File(rootProject.ext.sharedResources, 'plugin.yml'))
-        inputs.property('version', rootProject.ext.pluginVersion)
+
+
+        def templateDir = sharedRes
+        def pluginVersionValue = rootProject.ext.pluginVersion
+        inputs.file(new File(templateDir, 'plugin.yml'))
+        inputs.property('version', pluginVersionValue)
         inputs.property('apiVersion', '1.21')
         inputs.property('foliaSupported', 'true')
         outputs.dir(generatedResources)
         doLast {
             def outDir = generatedResources.get().asFile
             outDir.mkdirs()
-            def template = new File(rootProject.ext.sharedResources, 'plugin.yml').text
+            def template = new File(templateDir, 'plugin.yml').text
             def rendered = template
-                    .replace('${version}', rootProject.ext.pluginVersion)
+                    .replace('${version}', pluginVersionValue)
                     .replace('${apiVersion}', '1.21')
                     .replace('${foliaSupported}', 'true')
             new File(outDir, 'plugin.yml').text = rendered
@@ -178,31 +187,53 @@ subprojects {
             attributes(
                     'Implementation-Title': 'TreeCutter',
                     'Implementation-Version': rootProject.ext.pluginVersion,
-                    'Minecraft-Versions': mcVersion
+                    'Minecraft-Versions': mcVersion == 'universal' ? '1.21 - 26.2' : mcVersion
             )
         }
     }
 }
 
-// ---------------------------------------------------------------------------
-// Aggregate task: build every version's jar and collect them into build/libs.
-// ---------------------------------------------------------------------------
+
+
+
+
+def versionGroup = { String mc ->
+    if (mc.startsWith('1.21')) {
+        return '1.21.x'
+    }
+    if (mc.startsWith('26')) {
+        return '26.x'
+    }
+    if (mc == 'universal') {
+        return 'universal'
+    }
+    return mc
+}
+
 tasks.register('buildAll') {
     group = 'build'
     description = 'Builds a TreeCutter jar for every supported Minecraft version.'
+
+
+    def outputDir = layout.buildDirectory.dir('libs').get().asFile
+    def versionedJars = subprojects.collect { sub ->
+        def mc = sub.name.replaceFirst('^v', '').replace('_', '.')
+        [dir: versionGroup(mc), jar: sub.tasks.named('jar').get().archiveFile.get().asFile]
+    }
     dependsOn subprojects.collect { it.tasks.named('jar') }
     doLast {
-        def outDir = layout.buildDirectory.dir('libs').get().asFile
-        outDir.mkdirs()
-        subprojects.each { sub ->
-            def jar = sub.tasks.named('jar').get().archiveFile.get().asFile
+        outputDir.deleteDir()
+        outputDir.mkdirs()
+        versionedJars.each { entry ->
+            def jar = entry.jar
             if (jar.exists()) {
-                def dest = new File(outDir, jar.name)
-                copy {
-                    from jar
-                    into outDir
-                }
-                println "Collected ${dest.name}"
+                def groupDir = new File(outputDir, entry.dir)
+                groupDir.mkdirs()
+                java.nio.file.Files.copy(
+                        jar.toPath(),
+                        new File(groupDir, jar.name).toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                println "Collected ${groupDir.name}/${jar.name}"
             }
         }
     }

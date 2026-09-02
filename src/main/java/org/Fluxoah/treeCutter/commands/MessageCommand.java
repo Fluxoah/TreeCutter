@@ -57,7 +57,8 @@ public class MessageCommand implements CommandExecutor, TabCompleter {
         }
 
         if (config.isBlacklistMessageDisabled(player.getUniqueId())) {
-            player.sendMessage(msg.getMessage("blacklist-message-already-disabled"));
+            config.enableBlacklistMessage(player.getUniqueId());
+            player.sendMessage(msg.getMessage("blacklist-message-re-enabled"));
             return true;
         }
 

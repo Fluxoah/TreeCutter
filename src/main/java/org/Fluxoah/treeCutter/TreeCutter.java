@@ -49,7 +49,13 @@ public final class TreeCutter extends JavaPlugin {
         this.statsManager = new StatsManager(this);
         this.noticeManager = new NoticeManager(this);
         this.placedLogManager = new PlacedLogManager(configManager);
-        this.worldGuardHook = new WorldGuardHook(this);
+
+
+
+
+        if (getServer().getPluginManager().getPlugin("WorldGuard") != null) {
+            this.worldGuardHook = new WorldGuardHook(this);
+        }
 
         configManager.loadConfig();
         messageManager.loadMessages();

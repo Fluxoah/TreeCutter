@@ -16,13 +16,17 @@ public class PermissionManager {
     public static final String PLAYER_ON_PERMISSION = "treecutter.command.tc.on";
     public static final String PLAYER_OFF_PERMISSION = "treecutter.command.tc.off";
     public static final String PLAYER_STATUS_PERMISSION = "treecutter.command.tc.status";
+    public static final String PLAYER_COMMANDS_PERMISSION = "treecutter.command.tc.*";
     public static final String ADMIN_COMMAND_PERMISSION = "treecutter.command.tcadmin";
     public static final String ADMIN_HELP_PERMISSION = "treecutter.command.tcadmin.help";
     public static final String ADMIN_ON_PERMISSION = "treecutter.command.tcadmin.on";
     public static final String ADMIN_OFF_PERMISSION = "treecutter.command.tcadmin.off";
     public static final String ADMIN_RELOAD_PERMISSION = "treecutter.command.tcadmin.reload";
+    public static final String ADMIN_SERVER_PERMISSION = "treecutter.command.tcadmin.server";
+    public static final String ADMIN_STATUS_PERMISSION = "treecutter.command.tcadmin.status";
     public static final String ADMIN_BLACKLIST_PERMISSION = "treecutter.command.tcadmin.blacklist";
     public static final String ADMIN_CHECK_PERMISSION = "treecutter.command.tcadmin.check";
+    public static final String ADMIN_COMMANDS_PERMISSION = "treecutter.command.tcadmin.*";
     public static final String WG_BYPASS_PERMISSION = "treecutter.bypass.worldguard";
 
     private final TreeCutter plugin;
@@ -74,6 +78,8 @@ public class PermissionManager {
             case "on" -> player.hasPermission(ADMIN_ON_PERMISSION);
             case "off" -> player.hasPermission(ADMIN_OFF_PERMISSION);
             case "reload" -> player.hasPermission(ADMIN_RELOAD_PERMISSION);
+            case "server" -> player.hasPermission(ADMIN_SERVER_PERMISSION);
+            case "status" -> player.hasPermission(ADMIN_STATUS_PERMISSION);
             case "blacklist" -> player.hasPermission(ADMIN_BLACKLIST_PERMISSION);
             case "check" -> player.hasPermission(ADMIN_CHECK_PERMISSION);
             case "help" -> player.hasPermission(ADMIN_HELP_PERMISSION);
@@ -112,9 +118,13 @@ public class PermissionManager {
         applyPermissionDefault(ADMIN_ON_PERMISSION, adminDefault);
         applyPermissionDefault(ADMIN_OFF_PERMISSION, adminDefault);
         applyPermissionDefault(ADMIN_RELOAD_PERMISSION, adminDefault);
+        applyPermissionDefault(ADMIN_SERVER_PERMISSION, adminDefault);
+        applyPermissionDefault(ADMIN_STATUS_PERMISSION, adminDefault);
         applyPermissionDefault(ADMIN_BLACKLIST_PERMISSION, adminDefault);
         applyPermissionDefault(ADMIN_CHECK_PERMISSION, adminDefault);
         applyPermissionDefault(WG_BYPASS_PERMISSION, PermissionDefault.FALSE);
+        applyPermissionDefault(PLAYER_COMMANDS_PERMISSION, PermissionDefault.FALSE);
+        applyPermissionDefault(ADMIN_COMMANDS_PERMISSION, PermissionDefault.FALSE);
 
         PluginCommand tc = plugin.getCommand("tc");
         PluginCommand tcadmin = plugin.getCommand("tcadmin");

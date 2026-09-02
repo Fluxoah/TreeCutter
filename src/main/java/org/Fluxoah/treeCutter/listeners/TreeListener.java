@@ -4,6 +4,7 @@ import org.Fluxoah.treeCutter.TreeCutter;
 import org.Fluxoah.treeCutter.managers.*;
 import org.Fluxoah.treeCutter.utils.ActionBarUtil;
 import org.Fluxoah.treeCutter.utils.TreeUtils;
+import org.Fluxoah.treeCutter.utils.scheduler.Task;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -21,6 +22,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class TreeListener implements Listener {
 
@@ -33,6 +35,7 @@ public class TreeListener implements Listener {
    private final PlacedLogManager placedLogs;
    private final Map<UUID, Long> cooldowns = new HashMap<>();
    private final Map<UUID, PendingConfirmation> confirmations = new HashMap<>();
+   private final Map<UUID, Task> durabilityWarnings = new HashMap<>();
 
    public TreeListener(TreeCutter plugin) {
       this.plugin = plugin;
@@ -87,8 +90,10 @@ public class TreeListener implements Listener {
          return;
       }
 
-      if (plugin.getWorldGuardHook().isEnabled()
-          && !plugin.getWorldGuardHook().canBreakAll(player, List.of(block))) {
+      var worldGuard = plugin.getWorldGuardHook();
+      if (worldGuard != null
+          && worldGuard.isEnabled()
+          && !worldGuard.canBreakAll(player, List.of(block))) {
          return;
       }
 
@@ -107,7 +112,7 @@ public class TreeListener implements Listener {
          return;
       }
 
-      Set<Block> filtered = plugin.getWorldGuardHook().filterCannotBreak(player, treeBlocks);
+      Set<Block> filtered = worldGuard != null ? worldGuard.filterCannotBreak(player, treeBlocks) : treeBlocks;
       if (filtered.isEmpty() || (filtered.size() != treeBlocks.size() && config.isDenyPartialBreaks())) {
          return;
       }
@@ -115,7 +120,7 @@ public class TreeListener implements Listener {
 
       Set<Block> leafBlocks = Set.of();
       if (config.isCutLeaves()) {
-         leafBlocks = plugin.getWorldGuardHook().filterCannotBreak(player, scanResult.leaves());
+         leafBlocks = worldGuard != null ? worldGuard.filterCannotBreak(player, scanResult.leaves()) : scanResult.leaves();
       }
 
       boolean confirmedDurabilityBreak = false;
@@ -124,15 +129,7 @@ public class TreeListener implements Listener {
          if (!consumeConfirmation(player, block)) {
             event.setCancelled(true);
             setPendingConfirmation(player, treeBlocks);
-            ActionBarUtil.send(
-                  player, msg.format(
-                        "tool-will-break",
-                        "tool", toolName(tool),
-                        "remaining", String.valueOf(remainingDurability),
-                        "needed", String.valueOf(treeBlocks.size()),
-                        "time", String.valueOf(config.getConfirmationTimeSeconds())
-                  )
-            );
+            showDurabilityWarning(player, tool, remainingDurability, treeBlocks.size());
             return;
          }
          confirmedDurabilityBreak = true;
@@ -143,6 +140,7 @@ public class TreeListener implements Listener {
       int broken = chopTree(player, leafBlocks, treeBlocks, tool, confirmedDurabilityBreak, remainingDurability);
       if (broken > 0) {
          confirmations.remove(player.getUniqueId());
+         cancelDurabilityWarning(player);
          setCooldown(player);
       }
    }
@@ -152,6 +150,7 @@ public class TreeListener implements Listener {
       UUID uuid = event.getPlayer().getUniqueId();
       cooldowns.remove(uuid);
       confirmations.remove(uuid);
+      cancelDurabilityWarning(uuid);
       notices.cancel(uuid);
    }
 
@@ -159,9 +158,10 @@ public class TreeListener implements Listener {
       if (treeBlocks.isEmpty() && leafBlocks.isEmpty()) {
          return 0;
       }
-      for (Block leaf : leafBlocks) {
-         breakBlock(leaf, tool, config.isLeafDropEnabled());
-      }
+
+
+
+
 
       int limit = (durability <= 0 || config.shouldPreserveDurability()) ? Integer.MAX_VALUE : durability;
       int chopped = 0;
@@ -174,6 +174,21 @@ public class TreeListener implements Listener {
 
          if (++chopped == limit) {
             break;
+         }
+      }
+
+
+
+
+      if (chopped == treeBlocks.size()) {
+         for (Block leaf : leafBlocks) {
+
+
+
+
+            if (!TreeUtils.hasLogNearby(leaf, config)) {
+               breakLeaves(leaf);
+            }
          }
       }
 
@@ -191,6 +206,14 @@ public class TreeListener implements Listener {
          block.getWorld().dropItemNaturally(block.getLocation().add(0.5, 0.35, 0.5), new ItemStack(block.getType()));
       }
       block.setType(Material.AIR, false);
+   }
+
+   private void breakLeaves(Block leaf) {
+      if (config.isLeafDropEnabled()) {
+         leaf.breakNaturally();
+      } else {
+         leaf.setType(Material.AIR, false);
+      }
    }
 
    private void handleToolDurability(Player player, ItemStack tool, int blocksBroken, boolean suppressBreakMessage) {
@@ -285,6 +308,7 @@ public class TreeListener implements Listener {
       }
       if (pending.expiresAt() < System.currentTimeMillis()) {
          confirmations.remove(player.getUniqueId());
+         cancelDurabilityWarning(player);
       }
    }
 
@@ -305,8 +329,50 @@ public class TreeListener implements Listener {
    }
 
    private void setPendingConfirmation(Player player, Collection<Block> treeBlocks) {
+      cancelDurabilityWarning(player);
       long expiresAt = System.currentTimeMillis() + config.getConfirmationTimeSeconds() * 1000L;
       confirmations.put(player.getUniqueId(), new PendingConfirmation(toBlockKeys(treeBlocks), expiresAt));
+   }
+
+
+
+
+   private void showDurabilityWarning(Player player, ItemStack tool, int remainingDurability, int needed) {
+      cancelDurabilityWarning(player);
+      UUID playerId = player.getUniqueId();
+      String message = msg.format(
+            "tool-will-break",
+            "tool", toolName(tool),
+            "remaining", String.valueOf(remainingDurability),
+            "needed", String.valueOf(needed),
+            "time", String.valueOf(config.getConfirmationTimeSeconds())
+      );
+      AtomicInteger remainingSends = new AtomicInteger(Math.max(1, config.getConfirmationTimeSeconds()));
+      Task task = plugin.getScheduler().runEntityTimer(player, self -> {
+         Player online = plugin.getServer().getPlayer(playerId);
+         if (online == null || !online.isOnline()) {
+            self.cancel();
+            durabilityWarnings.remove(playerId);
+            return;
+         }
+         ActionBarUtil.send(online, message);
+         if (remainingSends.decrementAndGet() <= 0) {
+            self.cancel();
+            durabilityWarnings.remove(playerId);
+         }
+      }, 0L, 20L);
+      durabilityWarnings.put(playerId, task);
+   }
+
+   private void cancelDurabilityWarning(Player player) {
+      cancelDurabilityWarning(player.getUniqueId());
+   }
+
+   private void cancelDurabilityWarning(UUID playerId) {
+      Task task = durabilityWarnings.remove(playerId);
+      if (task != null) {
+         task.cancel();
+      }
    }
 
    private Set<Location> toBlockKeys(Collection<Block> blocks) {
