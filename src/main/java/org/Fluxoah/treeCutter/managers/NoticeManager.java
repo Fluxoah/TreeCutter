@@ -58,9 +58,12 @@ public class NoticeManager {
             return;
         }
         if (config.consumePendingUnblacklistNotice(player.getUniqueId())) {
-            scheduler().runEntityTimer(player, task ->
-                    showTimedActionBar(player, msg.getMessage("unblacklisted-actionbar"),
-                            config.getUnblacklistNoticeSeconds()), 20L, 20L);
+            String message = msg.getMessage("unblacklisted-actionbar");
+            int seconds = config.getUnblacklistNoticeSeconds();
+            scheduler().runEntityTimer(player, self -> {
+                self.cancel();
+                showTimedActionBar(player, message, seconds);
+            }, 1L, 1L);
         }
     }
 
@@ -95,7 +98,7 @@ public class NoticeManager {
                 self.cancel();
                 activeNotices.remove(playerId);
             }
-        }, 0L, 20L);
+        }, 1L, 20L);
 
         activeNotices.put(playerId, task);
     }

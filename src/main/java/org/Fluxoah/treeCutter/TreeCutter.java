@@ -18,7 +18,9 @@ import org.Fluxoah.treeCutter.placeholders.TimberPlaceholderExpansion;
 import org.Fluxoah.treeCutter.utils.scheduler.SchedulerAdapter;
 import org.Fluxoah.treeCutter.utils.scheduler.Task;
 import org.Fluxoah.treeCutter.utils.scheduler.Schedulers;
+import org.Fluxoah.treeCutter.utils.UpdateChecker;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class TreeCutter extends JavaPlugin {
@@ -30,8 +32,10 @@ public final class TreeCutter extends JavaPlugin {
     private NoticeManager noticeManager;
     private PlacedLogManager placedLogManager;
     private WorldGuardHook worldGuardHook;
+    private UpdateChecker updateChecker;
     private SchedulerAdapter scheduler;
     private Task autoSaveTask;
+    private volatile String pendingUpdateMessage;
 
     @Override
     public void onLoad() {
@@ -69,6 +73,8 @@ public final class TreeCutter extends JavaPlugin {
 
         getLogger().info("Enabled TreeCutter v" + getPluginMeta().getVersion()
                 + (scheduler.isFolia() ? " (Folia)" : ""));
+
+        startUpdateCheck();
     }
 
     @Override
@@ -160,5 +166,28 @@ public final class TreeCutter extends JavaPlugin {
 
     public SchedulerAdapter getScheduler() {
         return scheduler;
+    }
+
+    public UpdateChecker getUpdateChecker() {
+        return updateChecker;
+    }
+
+    private void startUpdateCheck() {
+        this.updateChecker = new UpdateChecker(this);
+        updateChecker.announceBugReportLink();
+        if (configManager.isUpdateCheckerEnabled()) {
+            updateChecker.checkForUpdates();
+        }
+    }
+
+    public void setPendingUpdateMessage(String message) {
+        this.pendingUpdateMessage = message;
+    }
+
+    public void notifyPendingUpdate(Player player) {
+        String message = pendingUpdateMessage;
+        if (message != null && player != null && player.isOnline() && player.isOp()) {
+            player.sendMessage(message);
+        }
     }
 }

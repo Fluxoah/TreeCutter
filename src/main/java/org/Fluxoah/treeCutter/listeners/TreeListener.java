@@ -360,7 +360,7 @@ public class TreeListener implements Listener {
             self.cancel();
             durabilityWarnings.remove(playerId);
          }
-      }, 0L, 20L);
+      }, 1L, 20L);
       durabilityWarnings.put(playerId, task);
    }
 

@@ -30,6 +30,7 @@ public class ConfigManager {
     private boolean worldGuardEnabled;
     private boolean denyPartialBreaks;
     private boolean placeholderApiEnabled;
+    private boolean updateCheckerEnabled;
     private boolean requireUpwardGrowth;
     private boolean trackPlayerPlacedLogs;
     private boolean trackCommandPlacedLogs;
@@ -105,6 +106,7 @@ public class ConfigManager {
         worldGuardEnabled = config.getBoolean("hooks.worldguard.enabled", true);
         denyPartialBreaks = config.getBoolean("hooks.worldguard.deny-partial-breaks", true);
         placeholderApiEnabled = config.getBoolean("hooks.placeholderapi.enabled", true);
+        updateCheckerEnabled = config.getBoolean("update-checker.enabled", true);
 
         logTypes = parseMaterials(config.getStringList("logs"), "logs");
         leafTypes = parseMaterials(config.getStringList("leaves"), "leaves");
@@ -132,6 +134,7 @@ public class ConfigManager {
         changed |= setIfMissing("placed-log-tracking.max-fill-volume", 50000);
         changed |= setIfMissing("notifications.blacklist-actionbar-seconds", 10);
         changed |= setIfMissing("notifications.unblacklist-actionbar-seconds", 7);
+        changed |= setIfMissing("update-checker.enabled", true);
         if (changed) {
             plugin.saveConfig();
         }
@@ -332,6 +335,10 @@ public class ConfigManager {
 
     public boolean isPlaceholderApiEnabled() {
         return placeholderApiEnabled;
+    }
+
+    public boolean isUpdateCheckerEnabled() {
+        return updateCheckerEnabled;
     }
 
     public boolean isRequireUpwardGrowth() {

@@ -59,6 +59,12 @@ hooks:
   placeholderapi:
     enabled: true
 
+update-checker:
+  # When true, the plugin checks Modrinth on startup for a newer version of the
+  # plugin that supports the running Minecraft version. The result is printed to
+  # the console and sent to OP players. The bug-report link is always printed.
+  enabled: true
+
 logs:
   - OAK_LOG
   - SPRUCE_LOG
