@@ -48,7 +48,7 @@ def versionMeta = [
 def sharedJava = file('src/main/java')
 def sharedResources = file('src/main/resources')
 
-ext.pluginVersion = '2.1.0'
+ext.pluginVersion = '3.0.0'
 ext.versionMeta = versionMeta
 ext.sharedJava = sharedJava
 ext.sharedResources = sharedResources
