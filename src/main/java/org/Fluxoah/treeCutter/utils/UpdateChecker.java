@@ -46,6 +46,11 @@ public class UpdateChecker {
             Result result;
             try {
                 List<RemoteVersion> candidates = fetchVersionsFor(minecraftVersion, loaders);
+                if (candidates.isEmpty()) {
+                    plugin.getLogger().info("No compatible TreeCutter release found for Minecraft "
+                            + minecraftVersion + ".");
+                    return;
+                }
                 result = resolvePluginVersion(candidates);
             } catch (Exception exception) {
                 plugin.getLogger().warning("Update check failed: " + exception.getMessage());
@@ -56,7 +61,7 @@ public class UpdateChecker {
     }
 
     private Result resolvePluginVersion(List<RemoteVersion> candidates) {
-        String installed = plugin.getPluginMeta().getVersion();
+        String installed = plugin.getDescription().getVersion();
         RemoteVersion best = null;
         for (RemoteVersion candidate : candidates) {
             if (compareVersions(candidate.versionNumber, installed) > 0) {
@@ -77,7 +82,7 @@ public class UpdateChecker {
             return;
         }
 
-        String versionUrl = MODRINTH_URL + "/version/" + result.latest.versionNumber;
+        String versionUrl = MODRINTH_URL + "/version/" + result.latest.id;
 
         String header = colorize(prefix()
                 + " \u00A77A newer version of \u00A7bTreeCutter \u00A77is available! "
@@ -135,38 +140,40 @@ public class UpdateChecker {
         URI uri = URI.create(API_BASE + "/project/" + MODRINTH_PROJECT_ID + "/version");
 
         HttpURLConnection connection = (HttpURLConnection) uri.toURL().openConnection();
-        connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
-        connection.setReadTimeout(READ_TIMEOUT_MS);
-        connection.setRequestProperty("User-Agent", "TreeCutter/" + plugin.getPluginMeta().getVersion() + " (Fluxoah/TreeCutter)");
-        connection.setRequestMethod("GET");
+        try {
+            connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
+            connection.setReadTimeout(READ_TIMEOUT_MS);
+            connection.setRequestProperty("User-Agent", "TreeCutter/" + plugin.getDescription().getVersion() + " (Fluxoah/TreeCutter)");
+            connection.setRequestMethod("GET");
 
-        int code = connection.getResponseCode();
-        if (code != 200) {
-            connection.disconnect();
-            throw new IOException("Modrinth API returned HTTP " + code);
-        }
-
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
-            JsonArray versions = JsonParser.parseReader(reader).getAsJsonArray();
-            List<RemoteVersion> result = new ArrayList<>();
-            for (JsonElement element : versions) {
-                JsonObject version = element.getAsJsonObject();
-                List<String> gameVersions = toStringList(version.getAsJsonArray("game_versions"));
-                List<String> versionLoaders = toStringList(version.getAsJsonArray("loaders"));
-                String versionNumber = version.get("version_number").getAsString();
-                if (versionNumber == null || versionNumber.isEmpty()) {
-                    continue;
-                }
-                if (!gameVersions.contains(minecraftVersion)) {
-                    continue;
-                }
-                if (!matchesAnyLoader(versionLoaders, loaders)) {
-                    continue;
-                }
-                String downloadUrl = pickDownloadUrl(version.getAsJsonArray("files"));
-                result.add(new RemoteVersion(versionNumber, gameVersions, downloadUrl));
+            int code = connection.getResponseCode();
+            if (code != 200) {
+                throw new IOException("Modrinth API returned HTTP " + code);
             }
-            return result;
+
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
+                JsonArray versions = JsonParser.parseReader(reader).getAsJsonArray();
+                List<RemoteVersion> result = new ArrayList<>();
+                for (JsonElement element : versions) {
+                    JsonObject version = element.getAsJsonObject();
+                    List<String> gameVersions = toStringList(version.getAsJsonArray("game_versions"));
+                    List<String> versionLoaders = toStringList(version.getAsJsonArray("loaders"));
+                    String id = version.get("id").getAsString();
+                    String versionNumber = version.get("version_number").getAsString();
+                    if (id == null || id.isEmpty() || versionNumber == null || versionNumber.isEmpty()) {
+                        continue;
+                    }
+                    if (!gameVersions.contains(minecraftVersion)) {
+                        continue;
+                    }
+                    if (!matchesAnyLoader(versionLoaders, loaders)) {
+                        continue;
+                    }
+                    String downloadUrl = pickDownloadUrl(version.getAsJsonArray("files"));
+                    result.add(new RemoteVersion(id, versionNumber, gameVersions, downloadUrl));
+                }
+                return result;
+            }
         } finally {
             connection.disconnect();
         }
@@ -282,11 +289,13 @@ public class UpdateChecker {
     }
 
     static final class RemoteVersion {
+        final String id;
         final String versionNumber;
         final List<String> gameVersions;
         final String downloadUrl;
 
-        RemoteVersion(String versionNumber, List<String> gameVersions, String downloadUrl) {
+        RemoteVersion(String id, String versionNumber, List<String> gameVersions, String downloadUrl) {
+            this.id = id;
             this.versionNumber = versionNumber;
             this.gameVersions = gameVersions;
             this.downloadUrl = downloadUrl;

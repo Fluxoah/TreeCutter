@@ -1,6 +1,7 @@
 package org.Fluxoah.treeCutter.managers;
 
 import org.Fluxoah.treeCutter.TreeCutter;
+import org.Fluxoah.treeCutter.utils.PlayerUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.entity.Player;
@@ -78,8 +79,8 @@ public class PermissionManager {
             case "on" -> player.hasPermission(ADMIN_ON_PERMISSION);
             case "off" -> player.hasPermission(ADMIN_OFF_PERMISSION);
             case "reload" -> player.hasPermission(ADMIN_RELOAD_PERMISSION);
-            case "server" -> player.hasPermission(ADMIN_SERVER_PERMISSION);
-            case "status" -> player.hasPermission(ADMIN_STATUS_PERMISSION);
+            case "server" -> player.hasPermission(ADMIN_SERVER_PERMISSION) || player.hasPermission(ADMIN_COMMANDS_PERMISSION);
+            case "status" -> player.hasPermission(ADMIN_STATUS_PERMISSION) || player.hasPermission(ADMIN_COMMANDS_PERMISSION);
             case "blacklist" -> player.hasPermission(ADMIN_BLACKLIST_PERMISSION);
             case "check" -> player.hasPermission(ADMIN_CHECK_PERMISSION);
             case "help" -> player.hasPermission(ADMIN_HELP_PERMISSION);
@@ -138,8 +139,12 @@ public class PermissionManager {
         if (tcmsg != null) {
             tcmsg.setPermission(PLAYER_MESSAGE_COMMAND_PERMISSION);
         }
-        Bukkit.getOnlinePlayers().forEach(Player::recalculatePermissions);
-        Bukkit.getOnlinePlayers().forEach(Player::updateCommands);
+        Bukkit.getOnlinePlayers().forEach(player ->
+                plugin.getScheduler().runEntityTimer(player, self -> {
+                    self.cancel();
+                    player.recalculatePermissions();
+                    PlayerUtil.updateCommands(player);
+                }, 1L, 20L));
     }
 
     private void applyPermissionDefault(String node, PermissionDefault permissionDefault) {

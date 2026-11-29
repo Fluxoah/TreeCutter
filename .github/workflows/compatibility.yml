@@ -1,0 +1,261 @@
+name: Compatibility tests
+
+on:
+  push:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      minecraft_version:
+        description: Minecraft version to test (must be configured in .github/ci/server-builds.json)
+        required: true
+        default: '1.20.1'
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  MC_VERSION: ${{ github.event.inputs.minecraft_version || '1.20.1' }}
+  GRADLE_VERSION: '9.2.0'
+
+jobs:
+  resolve:
+    name: Resolve Minecraft version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      java: ${{ steps.resolve.outputs.java }}
+      paper_build: ${{ steps.resolve.outputs.paper_build }}
+      paper_sha: ${{ steps.resolve.outputs.paper_sha }}
+      folia_build: ${{ steps.resolve.outputs.folia_build }}
+      folia_sha: ${{ steps.resolve.outputs.folia_sha }}
+      purpur_build: ${{ steps.resolve.outputs.purpur_build }}
+      purpur_md5: ${{ steps.resolve.outputs.purpur_md5 }}
+      spigot_build: ${{ steps.resolve.outputs.spigot_build }}
+      spigot_buildtools_sha: ${{ steps.resolve.outputs.spigot_buildtools_sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve pinned builds and Java version
+        id: resolve
+        run: .github/scripts/resolve-version.sh "$MC_VERSION"
+      - name: Record result
+        if: always()
+        env:
+          RESOLVE_OUTCOME: ${{ steps.resolve.outcome }}
+        run: .github/scripts/write-status.sh status.json resolve "Version resolution" "$RESOLVE_OUTCOME" skipped skipped skipped skipped build "Minecraft $MC_VERSION"
+      - name: Upload status
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: status-resolve
+          path: status.json
+          if-no-files-found: warn
+
+  plugin_build:
+    name: Build plugin jar
+    needs: resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ needs.resolve.outputs.java }}
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+      - name: Build universal jar
+        id: jar
+        run: gradle --no-daemon clean buildAll
+      - name: Verify plugin jar
+        id: verify
+        run: .github/scripts/verify-plugin-jar.sh build/libs/TreeCutter-universal.jar
+      - name: Record result
+        if: always()
+        env:
+          JAR_OUTCOME: ${{ steps.jar.outcome }}
+          VERIFY_OUTCOME: ${{ steps.verify.outcome }}
+        run: |
+          status=failure
+          if [[ "$JAR_OUTCOME" == success && "$VERIFY_OUTCOME" == success ]]; then
+            status=success
+          fi
+          .github/scripts/write-status.sh status.json plugin-build "Plugin build" "$status" skipped skipped skipped skipped build "TreeCutter-universal.jar"
+      - name: Upload plugin jar
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-jar
+          path: build/libs/TreeCutter-universal.jar
+          if-no-files-found: error
+      - name: Upload status
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: status-plugin-build
+          path: status.json
+          if-no-files-found: warn
+
+  functional_tests:
+    name: Functional tests (MockBukkit)
+    needs: resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ needs.resolve.outputs.java }}
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+      - name: Run JUnit tests
+        id: test
+        run: gradle --no-daemon test
+      - name: Record result
+        if: always()
+        env:
+          TEST_OUTCOME: ${{ steps.test.outcome }}
+        run: .github/scripts/write-status.sh status.json functional-tests "Functional tests" skipped skipped skipped skipped "$TEST_OUTCOME" tests "JUnit + MockBukkit"
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            build/test-results/test
+            build/reports/tests/test
+          if-no-files-found: warn
+      - name: Upload status
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: status-functional-tests
+          path: status.json
+          if-no-files-found: warn
+
+  bukkit_api:
+    name: Bukkit API compatibility
+    needs: resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ needs.resolve.outputs.java }}
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+      - name: Compile against Spigot/Bukkit API
+        id: compile
+        run: gradle --no-daemon compileBukkitApi
+      - name: Record result
+        if: always()
+        env:
+          COMPILE_OUTCOME: ${{ steps.compile.outcome }}
+        run: .github/scripts/write-status.sh status.json bukkit-api "Bukkit API" "$COMPILE_OUTCOME" skipped skipped skipped skipped api "Spigot API 1.20.1 compile baseline; no standalone CraftBukkit runtime"
+      - name: Upload status
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: status-bukkit-api
+          path: status.json
+          if-no-files-found: warn
+
+  server_tests:
+    name: Server compatibility (${{ matrix.platform }})
+    needs: [resolve, plugin_build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [paper, purpur, spigot, folia]
+    env:
+      SERVER_PIN: ${{ matrix.platform == 'paper' && needs.resolve.outputs.paper_build || matrix.platform == 'purpur' && needs.resolve.outputs.purpur_build || matrix.platform == 'folia' && needs.resolve.outputs.folia_build || needs.resolve.outputs.spigot_build }}
+      SERVER_PIN_EXTRA: ${{ matrix.platform == 'paper' && needs.resolve.outputs.paper_sha || matrix.platform == 'folia' && needs.resolve.outputs.folia_sha || matrix.platform == 'purpur' && needs.resolve.outputs.purpur_md5 || matrix.platform == 'spigot' && needs.resolve.outputs.spigot_buildtools_sha || '' }}
+      PLATFORM_LABEL: ${{ matrix.platform == 'paper' && 'Paper' || matrix.platform == 'purpur' && 'Purpur' || matrix.platform == 'spigot' && 'Spigot' || 'Folia' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ needs.resolve.outputs.java }}
+      - name: Download plugin jar
+        uses: actions/download-artifact@v4
+        with:
+          name: plugin-jar
+          path: build/libs
+      - name: Download or build server
+        id: download_server
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: .github/scripts/download-server.sh "$PLATFORM" "$MC_VERSION" "$RUNNER_TEMP/server" "$SERVER_PIN" "$SERVER_PIN_EXTRA"
+      - name: Start server
+        id: start_server
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: .github/scripts/run-server.sh "$RUNNER_TEMP/server" "$RUNNER_TEMP/$PLATFORM.log"
+      - name: Verify plugin load
+        id: verify_plugin
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: .github/scripts/verify-plugin-load.sh "$RUNNER_TEMP/$PLATFORM.log"
+      - name: Inspect server log
+        id: validate_log
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: .github/scripts/validate-server-log.sh "$RUNNER_TEMP/$PLATFORM.log"
+      - name: Record result
+        if: always()
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          SERVER_BUILD: ${{ steps.download_server.outputs.build }}
+        run: |
+          details="Minecraft $MC_VERSION; server build ${SERVER_BUILD:-unknown}"
+          .github/scripts/write-status.sh status.json "$PLATFORM" "$PLATFORM_LABEL" \
+            "${{ steps.download_server.outcome }}" \
+            "${{ steps.start_server.outcome }}" \
+            "${{ steps.verify_plugin.outcome }}" \
+            "${{ steps.validate_log.outcome }}" \
+            skipped platform "$details"
+      - name: Upload server logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-logs-${{ matrix.platform }}
+          path: |
+            ${{ runner.temp }}/${{ matrix.platform }}.log
+            ${{ runner.temp }}/server/logs/latest.log
+          if-no-files-found: warn
+      - name: Upload status
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: status-${{ matrix.platform }}
+          path: status.json
+          if-no-files-found: warn
+
+  compatibility_report:
+    name: Compatibility report
+    needs: [resolve, plugin_build, functional_tests, bukkit_api, server_tests]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download result artifacts
+        id: download_results
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: status-*
+          path: artifacts
+      - name: Render report
+        run: python3 .github/scripts/render-report.py artifacts

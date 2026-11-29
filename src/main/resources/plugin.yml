@@ -10,11 +10,11 @@ softdepend: [LuckPerms, WorldGuard, PlaceholderAPI]
 commands:
   tc:
     description: Toggle tree cutter on or off.
-    usage: /<command> [on|off|help]
+    usage: /<command> [on|off|status|help]
     aliases: [treecutter, tree]
   tcadmin:
     description: Admin commands for Tree Cutter.
-    usage: /<command> [on|off|reload|blacklist|check|help]
+    usage: /<command> [on|off|server|status|reload|blacklist|check|help]
   tcmsg:
     description: Manage Tree Cutter warning messages.
     usage: /<command>
@@ -59,6 +59,12 @@ permissions:
   treecutter.command.tcadmin.off:
     description: Allows /tcadmin off.
     default: false
+  treecutter.command.tcadmin.server:
+    description: Allows /tcadmin server.
+    default: false
+  treecutter.command.tcadmin.status:
+    description: Allows /tcadmin status.
+    default: false
   treecutter.command.tcadmin.reload:
     description: Allows /tcadmin reload.
     default: false
@@ -78,6 +84,8 @@ permissions:
       treecutter.command.tcadmin: true
       treecutter.command.tcadmin.on: true
       treecutter.command.tcadmin.off: true
+      treecutter.command.tcadmin.server: true
+      treecutter.command.tcadmin.status: true
       treecutter.command.tcadmin.reload: true
       treecutter.command.tcadmin.blacklist: true
       treecutter.command.tcadmin.check: true

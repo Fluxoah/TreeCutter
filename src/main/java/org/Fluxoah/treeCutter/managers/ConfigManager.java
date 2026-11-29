@@ -8,58 +8,58 @@ import org.bukkit.configuration.file.FileConfiguration;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class ConfigManager {
 
     private final TreeCutter plugin;
     private FileConfiguration config;
 
-    private boolean serverEnabled;
-    private boolean sneakRequired;
-    private boolean naturalLogsOnly;
-    private boolean requireAxe;
-    private boolean dropItems;
-    private boolean preserveDurability;
-    private boolean allowVanillaDrops;
-    private boolean cutLeaves;
-    private boolean leafDropEnabled;
-    private boolean confirmationRequired;
-    private boolean worldGuardEnabled;
-    private boolean denyPartialBreaks;
-    private boolean placeholderApiEnabled;
-    private boolean updateCheckerEnabled;
-    private boolean requireUpwardGrowth;
-    private boolean trackPlayerPlacedLogs;
-    private boolean trackCommandPlacedLogs;
-    private int maxTreeSize;
-    private int minLeafCount;
-    private int maxLeafSearchRadius;
-    private int maxLeafSearchUp;
-    private int maxHorizontalSpread;
-    private int maxTrackedCommandFillVolume;
-    private int blacklistNoticeSeconds;
-    private int unblacklistNoticeSeconds;
-    private double cooldownSeconds;
-    private int confirmationTimeSeconds;
-    private Set<Material> logTypes = new HashSet<>();
-    private Set<Material> leafTypes = new HashSet<>();
-    private final Set<UUID> blacklist = new HashSet<>();
-    private final Set<UUID> disabledPlayers = new HashSet<>();
-    private final Set<UUID> blacklistMessageDisabled = new HashSet<>();
-    private final Set<UUID> pendingUnblacklistNotice = new HashSet<>();
+    private volatile boolean serverEnabled;
+    private volatile boolean sneakRequired;
+    private volatile boolean naturalLogsOnly;
+    private volatile boolean requireAxe;
+    private volatile boolean dropItems;
+    private volatile boolean preserveDurability;
+    private volatile boolean allowVanillaDrops;
+    private volatile boolean cutLeaves;
+    private volatile boolean leafDropEnabled;
+    private volatile boolean confirmationRequired;
+    private volatile boolean worldGuardEnabled;
+    private volatile boolean denyPartialBreaks;
+    private volatile boolean placeholderApiEnabled;
+    private volatile boolean updateCheckerEnabled;
+    private volatile boolean requireUpwardGrowth;
+    private volatile boolean trackPlayerPlacedLogs;
+    private volatile boolean trackCommandPlacedLogs;
+    private volatile int maxTreeSize;
+    private volatile int minLeafCount;
+    private volatile int maxLeafSearchRadius;
+    private volatile int maxLeafSearchUp;
+    private volatile int maxHorizontalSpread;
+    private volatile int maxTrackedCommandFillVolume;
+    private volatile int blacklistNoticeSeconds;
+    private volatile int unblacklistNoticeSeconds;
+    private volatile double cooldownSeconds;
+    private volatile int confirmationTimeSeconds;
+    private volatile Set<Material> logTypes = new HashSet<>();
+    private volatile Set<Material> leafTypes = new HashSet<>();
+    private final Set<UUID> blacklist = ConcurrentHashMap.newKeySet();
+    private final Set<UUID> disabledPlayers = ConcurrentHashMap.newKeySet();
+    private final Set<UUID> blacklistMessageDisabled = ConcurrentHashMap.newKeySet();
+    private final Set<UUID> pendingUnblacklistNotice = ConcurrentHashMap.newKeySet();
 
     public ConfigManager(TreeCutter plugin) {
         this.plugin = plugin;
     }
 
-    public void loadConfig() {
+    public synchronized void loadConfig() {
         plugin.saveDefaultConfig();
         plugin.reloadConfig();
         this.config = plugin.getConfig();
-        ensureMissingDefaults();
+        boolean configChanged = ensureMissingDefaults();
 
         serverEnabled = config.getBoolean("enabled", true);
         sneakRequired = config.getBoolean("behavior.sneak-required", true);
@@ -79,6 +79,7 @@ public class ConfigManager {
         ConfigurationSection treeDetection = config.getConfigurationSection("behavior.tree-detection");
         if (treeDetection == null) {
             treeDetection = config.createSection("behavior.tree-detection");
+            configChanged = true;
         }
 
         maxLeafSearchRadius = treeDetection.getInt("max-leaf-search-radius", 3);
@@ -90,6 +91,7 @@ public class ConfigManager {
         ConfigurationSection placedTracking = config.getConfigurationSection("placed-log-tracking");
         if (placedTracking == null) {
             placedTracking = config.createSection("placed-log-tracking");
+            configChanged = true;
         }
 
         trackPlayerPlacedLogs = placedTracking.getBoolean("player-placed", true);
@@ -99,9 +101,10 @@ public class ConfigManager {
         ConfigurationSection notifications = config.getConfigurationSection("notifications");
         if (notifications == null) {
             notifications = config.createSection("notifications");
+            configChanged = true;
         }
         blacklistNoticeSeconds = Math.max(1, notifications.getInt("blacklist-actionbar-seconds", 10));
-        unblacklistNoticeSeconds = Math.max(1, notifications.getInt("unblacklist-actionbar-seconds", 10));
+        unblacklistNoticeSeconds = Math.max(1, notifications.getInt("unblacklist-actionbar-seconds", 7));
 
         worldGuardEnabled = config.getBoolean("hooks.worldguard.enabled", true);
         denyPartialBreaks = config.getBoolean("hooks.worldguard.deny-partial-breaks", true);
@@ -122,9 +125,13 @@ public class ConfigManager {
 
         pendingUnblacklistNotice.clear();
         loadUuidList(config.getStringList("pending-unblacklist-notice"), pendingUnblacklistNotice, "pending-unblacklist-notice");
+
+        if (configChanged) {
+            plugin.saveConfig();
+        }
     }
 
-    private void ensureMissingDefaults() {
+    private boolean ensureMissingDefaults() {
         boolean changed = false;
         changed |= setIfMissing("prefix", "&8[&3T&bC&8]");
         changed |= setIfMissing("pending-unblacklist-notice", List.of());
@@ -135,9 +142,7 @@ public class ConfigManager {
         changed |= setIfMissing("notifications.blacklist-actionbar-seconds", 10);
         changed |= setIfMissing("notifications.unblacklist-actionbar-seconds", 7);
         changed |= setIfMissing("update-checker.enabled", true);
-        if (changed) {
-            plugin.saveConfig();
-        }
+        return changed;
     }
 
     private boolean setIfMissing(String path, Object value) {
@@ -151,11 +156,13 @@ public class ConfigManager {
     private Set<Material> parseMaterials(List<String> rawValues, String path) {
         Set<Material> parsed = new HashSet<>();
         for (String value : rawValues) {
-            try {
-                parsed.add(Material.valueOf(value.toUpperCase(Locale.ROOT)));
-            } catch (IllegalArgumentException exception) {
-                plugin.getLogger().warning("Invalid material in " + path + ": " + value);
+            Material material = Material.matchMaterial(value);
+            if (material == null) {
+                // Material names from newer Minecraft versions are expected on older servers.
+                plugin.getLogger().fine("Skipping unknown material in " + path + ": " + value);
+                continue;
             }
+            parsed.add(material);
         }
         return parsed;
     }
@@ -170,7 +177,7 @@ public class ConfigManager {
         }
     }
 
-    private void saveState() {
+    private synchronized void saveState() {
         config.set("enabled", serverEnabled);
         config.set("blacklist", blacklist.stream().map(UUID::toString).toList());
         config.set("disabled-players", disabledPlayers.stream().map(UUID::toString).toList());
@@ -179,29 +186,29 @@ public class ConfigManager {
         plugin.saveConfig();
     }
 
-    public void setServerEnabled(boolean enabled) {
+    public synchronized void setServerEnabled(boolean enabled) {
         this.serverEnabled = enabled;
         saveState();
     }
 
-    public void addToBlacklist(UUID uuid) {
+    public synchronized void addToBlacklist(UUID uuid) {
         blacklist.add(uuid);
         pendingUnblacklistNotice.remove(uuid);
         blacklistMessageDisabled.remove(uuid);
         saveState();
     }
 
-    public void removeFromBlacklist(UUID uuid) {
+    public synchronized void removeFromBlacklist(UUID uuid) {
         blacklist.remove(uuid);
         saveState();
     }
 
-    public void addDisabledPlayer(UUID uuid) {
+    public synchronized void addDisabledPlayer(UUID uuid) {
         disabledPlayers.add(uuid);
         saveState();
     }
 
-    public void removeDisabledPlayer(UUID uuid) {
+    public synchronized void removeDisabledPlayer(UUID uuid) {
         disabledPlayers.remove(uuid);
         saveState();
     }
@@ -286,22 +293,22 @@ public class ConfigManager {
         return blacklistMessageDisabled.contains(uuid);
     }
 
-    public void disableBlacklistMessage(UUID uuid) {
+    public synchronized void disableBlacklistMessage(UUID uuid) {
         blacklistMessageDisabled.add(uuid);
         saveState();
     }
 
-    public void enableBlacklistMessage(UUID uuid) {
+    public synchronized void enableBlacklistMessage(UUID uuid) {
         blacklistMessageDisabled.remove(uuid);
         saveState();
     }
 
-    public void queueUnblacklistNotice(UUID uuid) {
+    public synchronized void queueUnblacklistNotice(UUID uuid) {
         pendingUnblacklistNotice.add(uuid);
         saveState();
     }
 
-    public boolean consumePendingUnblacklistNotice(UUID uuid) {
+    public synchronized boolean consumePendingUnblacklistNotice(UUID uuid) {
         boolean removed = pendingUnblacklistNotice.remove(uuid);
         if (removed) {
             saveState();

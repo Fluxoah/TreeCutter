@@ -5,9 +5,9 @@ import org.Fluxoah.treeCutter.managers.*;
 import org.Fluxoah.treeCutter.utils.ActionBarUtil;
 import org.Fluxoah.treeCutter.utils.TreeUtils;
 import org.Fluxoah.treeCutter.utils.scheduler.Task;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
 import org.bukkit.block.Block;
 import org.bukkit.enchantments.Enchantment;
@@ -21,6 +21,7 @@ import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -33,9 +34,10 @@ public class TreeListener implements Listener {
    private final StatsManager stats;
    private final NoticeManager notices;
    private final PlacedLogManager placedLogs;
-   private final Map<UUID, Long> cooldowns = new HashMap<>();
-   private final Map<UUID, PendingConfirmation> confirmations = new HashMap<>();
-   private final Map<UUID, Task> durabilityWarnings = new HashMap<>();
+   private final Map<UUID, Long> cooldowns = new ConcurrentHashMap<>();
+   private final Map<UUID, PendingConfirmation> confirmations = new ConcurrentHashMap<>();
+   private final Map<UUID, Task> durabilityWarnings = new ConcurrentHashMap<>();
+   private final ThreadLocal<Boolean> internalBreak = ThreadLocal.withInitial(() -> false);
 
    public TreeListener(TreeCutter plugin) {
       this.plugin = plugin;
@@ -49,6 +51,10 @@ public class TreeListener implements Listener {
 
    @EventHandler(ignoreCancelled = true)
    public void onBlockBreak(BlockBreakEvent event) {
+      if (internalBreak.get()) {
+         return;
+      }
+
       Player player = event.getPlayer();
       Block block = event.getBlock();
 
@@ -101,7 +107,7 @@ public class TreeListener implements Listener {
       if (config.shouldBlockPlayerMadeTrees() && scanResult.naturalMismatch()) {
          return;
       }
-      if (!scanResult.validTree() || scanResult.blocks().isEmpty()) {
+      if ((!scanResult.validTree() && !scanResult.tooLarge()) || scanResult.blocks().isEmpty()) {
          return;
       }
 
@@ -109,6 +115,10 @@ public class TreeListener implements Listener {
       if (config.shouldBlockPlayerMadeTrees()
           && (config.isTrackPlayerPlacedLogs() || config.isTrackCommandPlacedLogs())
           && placedLogs.filterPlacedLogs(treeBlocks)) {
+         return;
+      }
+      if (scanResult.tooLarge()) {
+         player.sendMessage(msg.format("tree-too-large", "max", String.valueOf(config.getMaxTreeSize())));
          return;
       }
 
@@ -125,7 +135,7 @@ public class TreeListener implements Listener {
 
       boolean confirmedDurabilityBreak = false;
       int remainingDurability = getRemainingDurability(tool);
-      if (shouldConfirm(treeBlocks.size(), remainingDurability)) {
+      if (shouldConfirm(treeBlocks.size(), tool, remainingDurability)) {
          if (!consumeConfirmation(player, block)) {
             event.setCancelled(true);
             setPendingConfirmation(player, treeBlocks);
@@ -137,12 +147,9 @@ public class TreeListener implements Listener {
 
       event.setCancelled(true);
 
-      int broken = chopTree(player, leafBlocks, treeBlocks, tool, confirmedDurabilityBreak, remainingDurability);
-      if (broken > 0) {
-         confirmations.remove(player.getUniqueId());
-         cancelDurabilityWarning(player);
-         setCooldown(player);
-      }
+      chopTree(player, leafBlocks, treeBlocks, tool, confirmedDurabilityBreak, remainingDurability);
+      confirmations.remove(player.getUniqueId());
+      cancelDurabilityWarning(player);
    }
 
    @EventHandler
@@ -154,102 +161,139 @@ public class TreeListener implements Listener {
       notices.cancel(uuid);
    }
 
-   private int chopTree(Player player, Collection<Block> leafBlocks, Collection<Block> treeBlocks, ItemStack tool, boolean suppressBreakMessage, int durability) {
+   private void chopTree(Player player, Collection<Block> leafBlocks, Collection<Block> treeBlocks, ItemStack tool, boolean suppressBreakMessage, int durability) {
       if (treeBlocks.isEmpty() && leafBlocks.isEmpty()) {
-         return 0;
+         return;
       }
-
-
-
-
 
       int limit = (durability <= 0 || config.shouldPreserveDurability()) ? Integer.MAX_VALUE : durability;
-      int chopped = 0;
-      Map<String, Integer> logsCounted = new HashMap<>();
-      for (Block block : treeBlocks) {
-         Material type = block.getType();
-         logsCounted.merge(type.name(), 1, Integer::sum);
-
-         breakBlock(block, tool, config.shouldDropItems());
-
-         if (++chopped == limit) {
-            break;
-         }
+      List<Block> logs = new ArrayList<>(treeBlocks);
+      int amountToBreak = Math.min(limit, logs.size());
+      if (amountToBreak == 0) {
+         return;
       }
 
-
-
-
-      if (chopped == treeBlocks.size()) {
-         for (Block leaf : leafBlocks) {
-
-
-
-
-            if (!TreeUtils.hasLogNearby(leaf, config)) {
-               breakLeaves(leaf);
+      long cooldownStart = startCooldown(player.getUniqueId());
+      Map<String, Integer> logsCounted = new ConcurrentHashMap<>();
+      AtomicInteger remainingLogs = new AtomicInteger(amountToBreak);
+      AtomicInteger brokenLogs = new AtomicInteger();
+      Runnable afterLogs = () -> {
+         if (brokenLogs.get() == 0) {
+            cooldowns.remove(player.getUniqueId(), cooldownStart);
+            return;
+         }
+         if (brokenLogs.get() == treeBlocks.size()) {
+            for (Block leaf : leafBlocks) {
+               Material leafType = leaf.getType();
+               plugin.getScheduler().runAt(leaf.getLocation(), () -> {
+                  if (leaf.getType() != leafType || TreeUtils.hasLogNearby(leaf, config)) {
+                     return;
+                  }
+                  breakLeaves(leaf);
+               });
             }
          }
-      }
+         stats.recordTreeCut(player.getUniqueId(), logsCounted);
+         if (config.shouldPreserveDurability()) {
+            return;
+         }
+         String toolName = toolName(tool);
+         if (applyToolDurability(tool, brokenLogs.get())) {
+            scheduleToolBreakFeedback(player, toolName, brokenLogs.get(), suppressBreakMessage);
+         }
+      };
 
-      stats.recordTreeCut(player.getUniqueId(), logsCounted);
-      if (!config.shouldPreserveDurability()) {
-         handleToolDurability(player, tool, chopped, suppressBreakMessage);
+      for (int i = 0; i < amountToBreak; i++) {
+         Block block = logs.get(i);
+         Material logType = block.getType();
+         plugin.getScheduler().runAt(block.getLocation(), () -> {
+            try {
+               if (block.getType() != logType
+                     || (config.shouldBlockPlayerMadeTrees() && placedLogs.isPlaced(block))) {
+                  return;
+               }
+               breakBlock(block, tool, config.shouldDropItems());
+               logsCounted.merge(logType.name(), 1, Integer::sum);
+               brokenLogs.incrementAndGet();
+            } finally {
+               if (remainingLogs.decrementAndGet() == 0) {
+                  afterLogs.run();
+               }
+            }
+         });
       }
-      return chopped;
    }
 
    private void breakBlock(Block block, ItemStack tool, boolean dropsEnabled) {
-      if (config.allowVanillaDrops()) {
-         block.breakNaturally(tool);
-      } else if (dropsEnabled) {
-         block.getWorld().dropItemNaturally(block.getLocation().add(0.5, 0.35, 0.5), new ItemStack(block.getType()));
+      internalBreak.set(true);
+      try {
+         if (config.allowVanillaDrops()) {
+            block.breakNaturally(tool);
+         } else if (dropsEnabled) {
+            block.getWorld().dropItemNaturally(block.getLocation().add(0.5, 0.35, 0.5), new ItemStack(block.getType()));
+         }
+         block.setType(Material.AIR, false);
+         placedLogs.untrack(block);
+      } finally {
+         internalBreak.set(false);
       }
-      block.setType(Material.AIR, false);
    }
 
    private void breakLeaves(Block leaf) {
-      if (config.isLeafDropEnabled()) {
-         leaf.breakNaturally();
-      } else {
-         leaf.setType(Material.AIR, false);
+      internalBreak.set(true);
+      try {
+         if (config.isLeafDropEnabled()) {
+            leaf.breakNaturally();
+         } else {
+            leaf.setType(Material.AIR, false);
+         }
+      } finally {
+         internalBreak.set(false);
       }
    }
 
-   private void handleToolDurability(Player player, ItemStack tool, int blocksBroken, boolean suppressBreakMessage) {
+   private boolean applyToolDurability(ItemStack tool, int blocksBroken) {
       if (tool == null || tool.getType().isAir() || blocksBroken == 0) {
-         return;
+         return false;
       }
 
       ItemMeta meta = tool.getItemMeta();
       if (meta.isUnbreakable() || !(meta instanceof Damageable damageable)) {
-         return;
+         return false;
       }
-
-      int durabilityLoss = applyUnbreaking(blocksBroken, tool.getEnchantmentLevel(Enchantment.UNBREAKING));
 
       int maxDurability = tool.getType().getMaxDurability();
-      int newDamage = damageable.getDamage() + durabilityLoss;
-
       if (maxDurability <= 0) {
-         return;
+         return false;
       }
 
+      int durabilityLoss = applyUnbreaking(blocksBroken, unbreakingLevel(tool));
+      int newDamage = damageable.getDamage() + durabilityLoss;
       if (newDamage >= maxDurability) {
          tool.setAmount(0);
-         if (!suppressBreakMessage) {
-            player.sendMessage(msg.format(
-                  "tool-broke",
-                  "tool", toolName(tool),
-                  "count", String.valueOf(blocksBroken)
-            ));
-         }
-         player.playSound(player.getLocation(), Sound.ENTITY_ITEM_BREAK, 1.0f, 1.0f);
-         return;
+         return true;
       }
 
       damageable.setDamage(newDamage);
       tool.setItemMeta(damageable);
+      return false;
+   }
+
+   private void scheduleToolBreakFeedback(Player player, String toolName, int blocksBroken, boolean suppressBreakMessage) {
+      plugin.getScheduler().runEntityTimer(player, self -> {
+         self.cancel();
+         if (!player.isOnline()) {
+            return;
+         }
+         if (!suppressBreakMessage) {
+            player.sendMessage(msg.format(
+                  "tool-broke",
+                  "tool", toolName,
+                  "count", String.valueOf(blocksBroken)
+            ));
+         }
+         player.playSound(player.getLocation(), Sound.ENTITY_ITEM_BREAK, 1.0f, 1.0f);
+      }, 1L, 20L);
    }
 
    private boolean isAxe(ItemStack tool) {
@@ -277,11 +321,15 @@ public class TreeListener implements Listener {
       return Math.max(0, maxDurability - damageable.getDamage());
    }
 
-   private boolean shouldConfirm(int treeSize, int remainingDurability) {
-      return config.isConfirmationRequired()
-             && !config.shouldPreserveDurability()
-             && remainingDurability >= 0
-             && treeSize >= remainingDurability;
+   private boolean shouldConfirm(int treeSize, ItemStack tool, int remainingDurability) {
+      if (!config.isConfirmationRequired()
+            || config.shouldPreserveDurability()
+            || remainingDurability < 0) {
+         return false;
+      }
+      int unbreakingLevel = unbreakingLevel(tool);
+      int expectedLoss = (treeSize + unbreakingLevel) / (unbreakingLevel + 1);
+      return expectedLoss >= remainingDurability;
    }
 
    private double getCooldownRemaining(Player player) {
@@ -384,6 +432,17 @@ public class TreeListener implements Listener {
    }
 
 
+   private int unbreakingLevel(ItemStack tool) {
+      if (tool == null) {
+         return 0;
+      }
+      Enchantment unbreaking = Enchantment.getByKey(NamespacedKey.minecraft("unbreaking"));
+      if (unbreaking == null) {
+         return 0;
+      }
+      return tool.getEnchantmentLevel(unbreaking);
+   }
+
    private int applyUnbreaking(int baseLoss, int unbreakingLevel) {
       if (unbreakingLevel <= 0) {
          return baseLoss;
@@ -393,8 +452,10 @@ public class TreeListener implements Listener {
       return (int) ThreadLocalRandom.current().doubles(baseLoss).filter((d) -> d < chance).count();
    }
 
-   private void setCooldown(Player player) {
-      cooldowns.put(player.getUniqueId(), System.currentTimeMillis());
+   private long startCooldown(UUID playerId) {
+      long started = System.currentTimeMillis();
+      cooldowns.put(playerId, started);
+      return started;
    }
 
    private String toolName(ItemStack tool) {
@@ -403,7 +464,7 @@ public class TreeListener implements Listener {
       }
       ItemMeta meta = tool.getItemMeta();
       if (meta != null && meta.hasDisplayName()) {
-         return LegacyComponentSerializer.legacySection().serialize(meta.displayName());
+         return meta.getDisplayName();
       }
       String raw = tool.getType().name().toLowerCase(Locale.ROOT);
       StringBuilder builder = new StringBuilder();

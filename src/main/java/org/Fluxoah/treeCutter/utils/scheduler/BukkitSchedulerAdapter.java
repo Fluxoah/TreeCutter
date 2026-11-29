@@ -1,5 +1,7 @@
 package org.Fluxoah.treeCutter.utils.scheduler;
 
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitScheduler;
@@ -30,6 +32,15 @@ public final class BukkitSchedulerAdapter implements SchedulerAdapter {
     @Override
     public void runAsync(Runnable task) {
         scheduler.runTaskAsynchronously(plugin, task);
+    }
+
+    @Override
+    public void runAt(Location location, Runnable task) {
+        if (Bukkit.isPrimaryThread()) {
+            task.run();
+        } else {
+            scheduler.runTask(plugin, task);
+        }
     }
 
     @Override

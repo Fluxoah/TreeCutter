@@ -1,5 +1,6 @@
 package org.Fluxoah.treeCutter.utils.scheduler;
 
+import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -16,11 +17,14 @@ public final class FoliaSchedulerAdapter implements SchedulerAdapter {
     private final JavaPlugin plugin;
     private final Object globalScheduler;
     private final Object asyncScheduler;
+    private final Object regionScheduler;
 
     private final Method globalRun;
     private final Method globalRunDelayed;
     private final Method globalRunAtFixedRate;
     private final Method globalExecute;
+
+    private final Method regionExecute;
 
     private final Method asyncRunNow;
     private final Method asyncRunAtFixedRate;
@@ -39,6 +43,7 @@ public final class FoliaSchedulerAdapter implements SchedulerAdapter {
 
             this.globalScheduler = serverClass.getMethod("getGlobalRegionScheduler").invoke(server);
             this.asyncScheduler = serverClass.getMethod("getAsyncScheduler").invoke(server);
+            this.regionScheduler = serverClass.getMethod("getRegionScheduler").invoke(server);
 
             Class<?> globalCls = globalScheduler.getClass();
             this.globalExecute = firstMethod(globalCls, "execute", params(Plugin.class, Runnable.class));
@@ -51,6 +56,11 @@ public final class FoliaSchedulerAdapter implements SchedulerAdapter {
             this.globalRunAtFixedRate = firstMethod(globalCls, "runAtFixedRate",
                     params(Plugin.class, Consumer.class, long.class, long.class),
                     params(Plugin.class, Runnable.class, long.class, long.class));
+
+            Class<?> regionCls = regionScheduler.getClass();
+            this.regionExecute = firstMethod(regionCls, "execute",
+                    params(Plugin.class, Location.class, Runnable.class),
+                    params(Plugin.class, org.bukkit.World.class, int.class, int.class, Runnable.class));
 
             Class<?> asyncCls = asyncScheduler.getClass();
             this.asyncRunNow = firstMethod(asyncCls, "runNow",
@@ -126,6 +136,20 @@ public final class FoliaSchedulerAdapter implements SchedulerAdapter {
             asyncRunNow.invoke(asyncScheduler, plugin, taskArg(asyncRunNow, task));
         } catch (IllegalAccessException | InvocationTargetException ex) {
             throw new RuntimeException("Failed to schedule async task", ex);
+        }
+    }
+
+    @Override
+    public void runAt(Location location, Runnable task) {
+        try {
+            if (regionExecute.getParameterTypes()[1] == Location.class) {
+                regionExecute.invoke(regionScheduler, plugin, location, task);
+            } else {
+                regionExecute.invoke(regionScheduler, plugin, location.getWorld(),
+                        location.getBlockX() >> 4, location.getBlockZ() >> 4, task);
+            }
+        } catch (IllegalAccessException | InvocationTargetException ex) {
+            throw new RuntimeException("Failed to schedule region task", ex);
         }
     }
 

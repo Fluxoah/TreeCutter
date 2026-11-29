@@ -6,9 +6,9 @@ import org.Fluxoah.treeCutter.utils.scheduler.SchedulerAdapter;
 import org.Fluxoah.treeCutter.utils.scheduler.Task;
 import org.bukkit.entity.Player;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class NoticeManager {
@@ -16,7 +16,7 @@ public class NoticeManager {
     private final TreeCutter plugin;
     private final ConfigManager config;
     private final MessageManager msg;
-    private final Map<UUID, Task> activeNotices = new HashMap<>();
+    private final Map<UUID, Task> activeNotices = new ConcurrentHashMap<>();
 
     public NoticeManager(TreeCutter plugin) {
         this.plugin = plugin;
@@ -38,7 +38,8 @@ public class NoticeManager {
 
 
     public void showBlacklistEnableWarning(Player player) {
-        if (player == null || !player.isOnline() || !config.isBlacklisted(player.getUniqueId())) {
+        if (player == null || !player.isOnline() || !config.isBlacklisted(player.getUniqueId())
+                || config.isBlacklistMessageDisabled(player.getUniqueId())) {
             return;
         }
         showTimedActionBar(player, msg.getMessage("blacklisted-enable"), config.getBlacklistNoticeSeconds());

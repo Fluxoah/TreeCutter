@@ -1,0 +1,17 @@
+enabled: true
+prefix: '&8[&3T&bC&8]'
+logs:
+  - OAK_LOG
+leaves:
+  - OAK_LEAVES
+behavior:
+  sneak-required: false
+  block-player-made-trees: false
+  require-axe: false
+  max-tree-size: 256
+  confirmation-required: false
+  cut-leaves: false
+drops:
+  drop-items: false
+update-checker:
+  enabled: false

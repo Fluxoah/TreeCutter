@@ -1,143 +1,264 @@
-﻿<div align="center">
+<div align="center">
 
 # TreeCutter
+
+[![Modrinth version](https://img.shields.io/modrinth/v/tree-cutter%2B)](https://modrinth.com/plugin/tree-cutter+/versions)
+[![Modrinth downloads](https://img.shields.io/modrinth/dt/tree-cutter%2B)](https://modrinth.com/plugin/tree-cutter+)
+[![Java 17](https://img.shields.io/badge/Java-17-orange.svg)](build.gradle)
+[![License: CC BY-NC 4.0](https://img.shields.io/badge/license-CC%20BY--NC%204.0-blue.svg)](LICENSE)
 [![Paper](https://raw.githubusercontent.com/Fluxoah/Banners/main/available_for_paper.png)](https://modrinth.com/plugin/tree-cutter+/versions?l=paper)
 [![Purpur](https://raw.githubusercontent.com/Fluxoah/Banners/main/available_for_pupur.png)](https://modrinth.com/plugin/tree-cutter+/versions?l=purpur)
 [![Modrinth](https://raw.githubusercontent.com/Fluxoah/Banners/main/available_on_modrinth.png)](https://modrinth.com/plugin/tree-cutter+)
 
-TreeCutter is a lightweight and configurable Minecraft plugin that allows players to cut down entire natural trees instantly by sneaking and breaking the bottom log. Tool durability is respected, commands are LuckPerms-friendly, and admins have full control.
+TreeCutter fells connected trees when a player sneaks and breaks a log. It handles tool durability, drops, cooldowns, blacklists, statistics, optional WorldGuard checks, and PlaceholderAPI placeholders in one jar.
+
+[Modrinth](https://modrinth.com/plugin/tree-cutter+) · [Source](https://github.com/Fluxoah/TreeCutter) · [Report a bug](https://github.com/Fluxoah/TreeCutter/issues)
 
 </div>
 
 ---
 
+## Contents
+
+- [Overview](#overview)
+- [Features](#features)
+- [Requirements and dependencies](#requirements-and-dependencies)
+- [Installation](#installation)
+- [Build from source](#build-from-source)
+- [Usage](#usage)
+- [Commands](#commands)
+- [Permissions](#permissions)
+- [Configuration](#configuration)
+- [Hooks, stats, and placeholders](#hooks-stats-and-placeholders)
+- [Compatibility notes](#compatibility-notes)
+- [Compatibility testing](#compatibility-testing)
+- [Project structure](#project-structure)
+- [Media](#media)
+- [License](#license)
+
+---
+
+## Overview
+
+TreeCutter is a Bukkit/Paper-family server plugin. A player with `treecutter.use` crouches and breaks a configured log; the plugin scans connected logs, cancels the original break, and removes the scanned blocks through the server scheduler. Leaves are collected during the same scan and removed only after every scanned log was actually broken.
+
+The jar is a single universal artifact: `TreeCutter-universal.jar`. All compile-time dependencies are `compileOnly`, so the server supplies the Bukkit/Paper API and optional plugins supply integrations.
+
+Plugin metadata name: `Tree_Cutter`. Main class: `org.Fluxoah.treeCutter.TreeCutter`.
+
+---
+
 ## Features
 
-- Instant tree cutting when sneaking and breaking the bottom log.
-- Leaves are felled together with the tree and never consume tool durability (toggleable via `behavior.cut-leaves`).
-- Tool durability handling with Unbreaking support.
-- Durability break confirmation (crouch + break again) with silent confirmed break; the on-screen warning lasts a configurable `behavior.confirmation-time-seconds` (default 7s).
-- Leaf decay matches vanilla: leaves only decay when the whole trunk is felled and lose all nearby log support, dropping their natural drops (nothing/stick/apple for oak).
-- Player-made tree blocking with a dedicated toggle: `behavior.block-player-made-trees`.
-- Tracking for player-placed and command-placed logs (`setblock` / `fill`) with configurable max fill volume.
-- WorldGuard compatibility with strict block-break checks and a per-region `treecutter` flag (`allow` = plugin works, `deny` = disabled in that region).
-- Blacklist system with action-bar warnings and `/tcmsg off` to hide blacklist warnings.
-- Unblacklist action-bar notice, including delivery when the player joins later.
-- Prefix and messages fully configurable through `config.yml` and `messages.yml`.
-- Compatible with Paper, Purpur, Spigot, and Bukkit on 1.21.x through 26.x, including Folia (regionised scheduling).
+- Sneak-and-break tree felling with configurable log and leaf materials.
+- Connected-log scanning with size and horizontal-spread limits.
+- Optional axe requirement and per-player cooldown.
+- Tool durability handling with modeled Unbreaking; unbreakable and non-damageable tools are not damaged.
+- Second-break confirmation when a cut is likely to destroy the tool.
+- Configurable drops, vanilla-style drops, and leaf drops.
+- Optional removal of configured leaves after a full cut; leaves never consume tool durability.
+- Detection of player-placed logs and logs placed by parsed `setblock` / `fill` commands.
+- Global enable switch, per-player toggles, and UUID-based blacklist.
+- Timed action-bar blacklist and unblacklist notices; offline unblacklist notices are queued for next join.
+- Per-player statistics with wood-type breakdowns via `/tcadmin check <player>`.
+- Optional WorldGuard region checks with a custom `treecutter` flag and bypass permission.
+- Optional PlaceholderAPI placeholder `%timber_status%`.
+- Startup update check against the Modrinth API.
+- Runtime scheduling adapters for Bukkit-style servers and Folia.
+
+---
+
+## Requirements and dependencies
+
+### Runtime
+
+- Java 17 or newer on the server. The jar is compiled with `--release 17`.
+- A Bukkit-compatible server. Build metadata targets Paper API `1.20.1`, declares `api-version: 1.20`, and marks the plugin Folia-supported.
+- No LuckPerms API dependency; LuckPerms is detected by name at runtime and changes permission defaults.
+
+### Build
+
+- JDK 17.
+- Gradle 9.2.0. The wrapper is pinned to `gradle-9.2.0-bin.zip`.
+
+### Dependencies
+
+| Dependency | Version | Scope | Purpose |
+|---|---:|---|---|
+| `io.papermc.paper:paper-api` | `1.20.1-R0.1-SNAPSHOT` | compile-only | Bukkit/Paper API |
+| `com.sk89q.worldguard:worldguard-bukkit` | `7.0.9` | compile-only, soft depend | Region protection checks |
+| `me.clip:placeholderapi` | `2.11.6` | compile-only, soft depend | `%timber_status%` placeholder |
+| `org.jetbrains:annotations` | `24.1.0` | compile-only | Annotation support |
+
+LuckPerms is a soft depend with no compiled API coordinate.
+
+### Environment variables
+
+No plugin-specific environment variables are read by the source. Build JVM options are in [`gradle.properties`](gradle.properties); wrapper distribution settings are in [`gradle/wrapper/gradle-wrapper.properties`](gradle/wrapper/gradle-wrapper.properties).
 
 ---
 
 ## Installation
 
-1. Download the `TreeCutter-universal.jar` (works on every 1.21.x through 26.x server)
-   or a version-specific `TreeCutter-<version>.jar`.
-2. Place it in the server's `plugins` folder.
-3. Start the server to generate default config files:
-`config.yml`
-`messages.yml`
-4. Configure options as needed.
-5. Restart the server (or run `/tcadmin reload`) to apply changes.
+1. Download the plugin jar from [Modrinth](https://modrinth.com/plugin/tree-cutter+/versions), or build it from source below.
+2. Stop the server.
+3. Copy `TreeCutter-universal.jar` into the server's `plugins/` directory.
 
-> A universal jar is shipped in addition to the per-version jars (see [Building from source](#building-from-source)).
+   ```bash
+   # macOS/Linux
+   cp /path/to/TreeCutter-universal.jar <server-dir>/plugins/
+   ```
+
+   ```powershell
+   # Windows PowerShell
+   Copy-Item .\TreeCutter-universal.jar "<server-dir>\plugins\"
+   ```
+
+4. Start the server. Default `config.yml`, `messages.yml`, and `stats.yml` files are created in the plugin data folder.
+5. Edit the generated files as needed. Use `/tcadmin reload` for config and message changes; restart after changing installed hook plugins.
+
+The plugin data folder uses the metadata name `Tree_Cutter`.
 
 ---
 
-## Building from Source
-
-The plugin is built once per supported Minecraft version. Each version is a Gradle
-subproject (`v1_21`, `v1_21_1`, ..., `v26_2`, `vuniversal`) that compiles the
-**shared** sources in `src/main` against that version's Paper API and emits a
-versioned jar.
+## Build from source
 
 ```bash
-./gradlew buildAll        # Linux/macOS
+git clone https://github.com/Fluxoah/TreeCutter.git
+cd TreeCutter
+```
+
+With Gradle 9.2.0 installed:
+
+```bash
+gradle buildAll
+```
+
+If `gradle/wrapper/gradle-wrapper.jar` is present, the wrapper can be used instead:
+
+```bash
+./gradlew buildAll        # macOS/Linux
 .\gradlew.bat buildAll    # Windows
 ```
 
-All jars are collected into `build/libs/1.21.x/`, `build/libs/26.x/`, and
-`build/libs/universal/`. The per-version jars are each compiled against their own
-Paper API; `TreeCutter-universal.jar` is compiled once against the oldest
-supported API (1.21) and runs on every version from 1.21.x through 26.x. Every
-jar runs on Paper, Purpur, Spigot, and Bukkit; Folia is detected at runtime and
-uses regionised scheduling through a reflection-based adapter, so no separate
-Folia build is needed. Everything generated (subproject scaffolding, build output,
-jars) lives inside `build/` — nothing is produced elsewhere in the repository.
+The wrapper JAR is ignored by [`.gitignore`](.gitignore), so a clean checkout may need the JAR restored or Gradle 9.2.0 installed directly.
 
-- Shared plugin code lives in `src/main/java` and `src/main/resources`.
-- Per-version overrides (optional) live in `build/subprojects/<version>/src/main/{java,resources}`
-  (these are gitignored and recreated on demand).
-- To release a new Minecraft version: append it to `versions` in `settings.gradle`
-  and add its Paper API coordinate + Java release to `versionMeta` in `build.gradle`.
+Output:
 
-**Supported versions:** 1.21, 1.21.1, 1.21.2, 1.21.3, 1.21.4, 1.21.5, 1.21.6,
-1.21.7, 1.21.8, 1.21.9, 1.21.10, 1.21.11, 26.1, 26.1.1, 26.1.2, 26.2.
+```text
+build/libs/TreeCutter-universal.jar
+```
+
+`pruneLibs` removes other entries from `build/libs` and deletes legacy `build/subprojects` output before `jar` runs. No shaded dependency JARs, per-version JARs, sources JARs, or Javadoc JARs are produced.
+
+---
+
+## Usage
+
+1. Grant `treecutter.use` and ensure the server is enabled (`enabled: true` or `/tcadmin server on`).
+2. Hold a configured log material. An axe is required only when `behavior.require-axe: true`.
+3. Sneak and break a log. With the default `behavior.sneak-required: true`, breaking while standing does not trigger a cut.
+4. If the tool is likely to break, the first break is cancelled. Crouch and break a log from the same scanned tree again within `behavior.confirmation-time-seconds` to confirm.
+5. Wait out `behavior.cooldown-seconds` before the next cut.
+
+Leaves are removed after all scanned logs break. If durability limits the cut to fewer logs than the full tree, leaves are skipped.
+
+Example workflow:
+
+```text
+/tc on
+/tc status
+/tc off
+/tcadmin server on
+/tcadmin check <player>
+/tcadmin reload
+/tcmsg off
+```
 
 ---
 
 ## Commands
 
-### Player Commands
+`/tc` has aliases `/treecutter` and `/tree`. All `/tc` subcommands require the base node `treecutter.command.tc`; all `/tcadmin` subcommands require `treecutter.command.tcadmin`. `/tc` and `/tcmsg` are player-only. `/tcadmin` works from the console.
 
-| Command        | Permission                    | Description                                 |
-|----------------|-------------------------------|---------------------------------------------|
-| `/tc on`       | `treecutter.command.tc.on`    | Enable TreeCutter for the player            |
-| `/tc off`      | `treecutter.command.tc.off`   | Disable TreeCutter for the player           |
-| `/tc status`   | `treecutter.command.tc.status`| Show player status                          |
-| `/tc help`     | `treecutter.command.tc.help`  | Show available player commands              |
-| `/tcmsg off`   | `treecutter.command.tcmsg`    | Hide blacklist action-bar warnings          |
+### Player commands
 
-### Admin Commands
+| Command | Additional permission | Description |
+|---|---|---|
+| `/tc` | `treecutter.command.tc.status` | Shows status; same as `/tc status` |
+| `/tc on` | `treecutter.command.tc.on` | Enables TreeCutter for the player |
+| `/tc off` | `treecutter.command.tc.off` | Disables TreeCutter for the player |
+| `/tc status` | `treecutter.command.tc.status` | Shows player status; also requires `treecutter.use` |
+| `/tc help` | `treecutter.command.tc.help` | Shows player help |
+| `/tcmsg` | `treecutter.command.tcmsg` | Toggles blacklist warnings for blacklisted players |
+| `/tcmsg stop` / `/tcmsg off` | `treecutter.command.tcmsg` | Same toggle as `/tcmsg` |
 
-| Command                             | Permission                         | Description                                   |
-|-------------------------------------|------------------------------------|-----------------------------------------------|
-| `/tcadmin on`                       | `treecutter.command.tcadmin.on`    | Enable plugin globally                        |
-| `/tcadmin off`                      | `treecutter.command.tcadmin.off`   | Disable plugin globally                       |
-| `/tcadmin reload`                   | `treecutter.command.tcadmin.reload`| Reload config and messages                    |
-| `/tcadmin check <player>`           | `treecutter.command.tcadmin.check` | View player stats                             |
-| `/tcadmin blacklist add <player>`   | `treecutter.command.tcadmin.blacklist` | Add player to blacklist                   |
-| `/tcadmin blacklist remove <player>`| `treecutter.command.tcadmin.blacklist` | Remove player from blacklist               |
-| `/tcadmin blacklist list`           | `treecutter.command.tcadmin.blacklist` | List blacklisted players                  |
-| `/tcadmin help`                     | `treecutter.command.tcadmin.help`  | Show admin commands                           |
+### Admin commands
 
-> Admin commands are only visible to users with permission.
+| Command | Additional permission | Description |
+|---|---|---|
+| `/tcadmin` / `/tcadmin help` | `treecutter.command.tcadmin.help` | Shows admin help |
+| `/tcadmin on` | `treecutter.command.tcadmin.on` | Enables the plugin globally |
+| `/tcadmin off` | `treecutter.command.tcadmin.off` | Disables the plugin globally |
+| `/tcadmin server [on\|off]` | `treecutter.command.tcadmin.server` | Shows or changes global state |
+| `/tcadmin status [player]` | `treecutter.command.tcadmin.status` | Shows a player's enabled/blacklisted state |
+| `/tcadmin reload` | `treecutter.command.tcadmin.reload` | Reloads config, messages, and permission defaults |
+| `/tcadmin check <player>` | `treecutter.command.tcadmin.check` | Shows stored tree-cut statistics |
+| `/tcadmin blacklist add <player>` | `treecutter.command.tcadmin.blacklist` | Adds a player to the blacklist |
+| `/tcadmin blacklist remove <player>` | `treecutter.command.tcadmin.blacklist` | Removes a player from the blacklist |
+| `/tcadmin blacklist list` | `treecutter.command.tcadmin.blacklist` | Lists blacklisted players |
+
+Subcommand names are case-insensitive. Extra arguments beyond the documented syntax are ignored. Player-name completion includes online players and cached offline player names.
 
 ---
 
 ## Permissions
 
-- `treecutter.use` -> Allows cutting trees
-- `treecutter.command.tc` -> Base access to `/tc`
-- `treecutter.command.tcmsg` -> Access to `/tcmsg`
-- `treecutter.command.tc.*` -> Grants every `/tc` sub-command (handy with LuckPerms)
-- `treecutter.command.tc.on` -> Access to `/tc on`
-- `treecutter.command.tc.off` -> Access to `/tc off`
-- `treecutter.command.tc.status` -> Access to `/tc status`
-- `treecutter.command.tc.help` -> Access to `/tc help`
-- `treecutter.command.tcadmin` -> Base access to `/tcadmin`
-- `treecutter.command.tcadmin.*` -> Grants every `/tcadmin` sub-command (handy with LuckPerms)
-- `treecutter.command.tcadmin.on` -> Access to `/tcadmin on`
-- `treecutter.command.tcadmin.off` -> Access to `/tcadmin off`
-- `treecutter.command.tcadmin.reload` -> Access to `/tcadmin reload`
-- `treecutter.command.tcadmin.blacklist` -> Access to blacklist admin actions
-- `treecutter.command.tcadmin.check` -> Access to `/tcadmin check`
-- `treecutter.command.tcadmin.help` -> Access to `/tcadmin help`
-- `treecutter.bypass.worldguard` -> Bypass WorldGuard checks
+| Permission | Grants |
+|---|---|
+| `treecutter.use` | Tree felling itself |
+| `treecutter.command.tc` | Base access to `/tc` |
+| `treecutter.command.tc.on` | `/tc on` |
+| `treecutter.command.tc.off` | `/tc off` |
+| `treecutter.command.tc.status` | `/tc status` |
+| `treecutter.command.tc.help` | `/tc help` |
+| `treecutter.command.tc.*` | Every `/tc` base and subcommand node; does not include `/tcmsg` |
+| `treecutter.command.tcmsg` | `/tcmsg` |
+| `treecutter.command.tcadmin` | Base access to `/tcadmin` |
+| `treecutter.command.tcadmin.on` | `/tcadmin on` |
+| `treecutter.command.tcadmin.off` | `/tcadmin off` |
+| `treecutter.command.tcadmin.server` | `/tcadmin server` |
+| `treecutter.command.tcadmin.status` | `/tcadmin status` |
+| `treecutter.command.tcadmin.reload` | `/tcadmin reload` |
+| `treecutter.command.tcadmin.check` | `/tcadmin check` |
+| `treecutter.command.tcadmin.blacklist` | All `/tcadmin blacklist` actions |
+| `treecutter.command.tcadmin.help` | `/tcadmin help` |
+| `treecutter.command.tcadmin.*` | Every `/tcadmin` base and subcommand node |
+| `treecutter.bypass.worldguard` | Bypasses WorldGuard checks |
 
-> Permissions are fully enforced with LuckPerms. OP fallback only applies if LuckPerms is not installed.
-> Player-name suggestions (including offline players, like `/ban`) are shown for
-> `/tcadmin check <player>` and `/tcadmin blacklist add|remove <player>`.
+All permissions are declared with `default: false` in [`plugin.yml`](src/main/resources/plugin.yml). Runtime defaults change after startup:
+
+- With LuckPerms present: all defaults remain `false`; grant nodes explicitly.
+- Without LuckPerms: `treecutter.use`, `/tc`, `/tcmsg`, and `/tc` subcommands become `true` for everyone; `/tcadmin` nodes become OP-only. Wildcards and `treecutter.bypass.worldguard` remain `false`.
+
+Command visibility hides `/tc` and `/tcadmin` without their base permission, and hides `/tcmsg` unless the player has its base permission and is blacklisted. Enforcement happens in the command executors, not only in the visibility listener.
 
 ---
 
-## Configuration Files
+## Configuration
 
-### `config.yml`
+Generated files live in the plugin data folder:
+
+- `config.yml` — behavior, drops, hooks, notices, materials, update checker.
+- `messages.yml` — chat, help, usage, stats, and placeholder text.
+- `stats.yml` — persistent per-player statistics.
+
+Edit `config.yml` and `messages.yml`, then run `/tcadmin reload`. State-changing commands write directly to `config.yml`.
+
+### Default `config.yml`
 
 <details>
-<summary><strong>Configs</strong></summary>
-
-<br>
+<summary>Show default <code>config.yml</code> (click to expand/collapse)</summary>
 
 ```yaml
 enabled: true
@@ -172,7 +293,7 @@ placed-log-tracking:
 
 notifications:
   blacklist-actionbar-seconds: 10
-  unblacklist-actionbar-seconds: 10
+  unblacklist-actionbar-seconds: 7
 
 drops:
   drop-items: true
@@ -186,28 +307,193 @@ hooks:
     deny-partial-breaks: true
   placeholderapi:
     enabled: true
+
+update-checker:
+  enabled: true
+
+logs:
+  - OAK_LOG
+  - SPRUCE_LOG
+  - BIRCH_LOG
+  - JUNGLE_LOG
+  - ACACIA_LOG
+  - DARK_OAK_LOG
+  - MANGROVE_LOG
+  - CHERRY_LOG
+  - PALE_OAK_LOG
+  - CRIMSON_STEM
+  - WARPED_STEM
+
+leaves:
+  - OAK_LEAVES
+  - SPRUCE_LEAVES
+  - BIRCH_LEAVES
+  - JUNGLE_LEAVES
+  - ACACIA_LEAVES
+  - DARK_OAK_LEAVES
+  - MANGROVE_LEAVES
+  - CHERRY_LEAVES
+  - PALE_OAK_LEAVES
+  - AZALEA_LEAVES
+  - FLOWERING_AZALEA_LEAVES
+  - NETHER_WART_BLOCK
+  - WARPED_WART_BLOCK
 ```
 
 </details>
 
-### `messages.yml`
+See [`src/main/resources/config.yml`](src/main/resources/config.yml) for the source file. Unknown material names in `logs` or `leaves` are skipped at load.
 
-- Fully customizable player/admin messages.
-- Supports placeholder replacements (`{prefix}`, `{player}`, `{time}`, `{tool}`, `{count}`, etc).
-- Blacklist action-bar warning text is configurable, including `/tcmsg off` hint.
+### Key options
 
-### Config Key Highlights
+| Key | Default | Effect |
+|---|---:|---|
+| `enabled` | `true` | Global master switch |
+| `prefix` | `&8[&3T&bC&8]` | Prefix used when nonblank; `messages.yml` prefix is only a fallback |
+| `behavior.sneak-required` | `true` | Require sneaking to trigger a cut |
+| `behavior.block-player-made-trees` | `true` | Reject trees that fail leaf/upward-growth validation or contain tracked placed logs |
+| `behavior.require-axe` | `false` | Require an axe in the main hand |
+| `behavior.max-tree-size` | `256` | Maximum scanned logs |
+| `behavior.cooldown-seconds` | `1.0` | Delay between successful cuts, in memory |
+| `behavior.confirmation-required` | `true` | Require a second break when the tool may break |
+| `behavior.confirmation-time-seconds` | `7` | Warning and confirmation window, in seconds |
+| `behavior.cut-leaves` | `true` | Remove configured leaves after a full cut |
+| `behavior.tree-detection.max-leaf-search-radius` | `3` | Horizontal leaf search radius around each log |
+| `behavior.tree-detection.max-leaf-search-up` | `5` | How far above each log to search for leaves |
+| `behavior.tree-detection.min-leaf-count` | `4` | Minimum leaves for natural-looking validation |
+| `behavior.tree-detection.max-horizontal-spread` | `6` | Maximum X/Z spread from the broken log |
+| `behavior.tree-detection.require-upward-growth` | `true` | Require upward trunk growth |
+| `placed-log-tracking.player-placed` | `true` | Track hand-placed configured logs |
+| `placed-log-tracking.command-placed` | `true` | Track parsed `setblock` / `fill` placements |
+| `placed-log-tracking.max-fill-volume` | `50000` | Skip larger tracked `fill` volumes |
+| `notifications.*` | `10` / `7` | Blacklist and unblacklist action-bar durations; clamped to at least one second |
+| `drops.drop-items` | `true` | Drop one item per log when vanilla drops are disabled |
+| `drops.preserve-tool-durability` | `false` | Never charge durability for logs |
+| `drops.allow-vanilla-drops` | `false` | Use the server's natural block drop logic for logs |
+| `drops.leaf-drop-enabled` | `true` | Use natural drops for removed leaves |
+| `hooks.worldguard.enabled` | `true` | Enable WorldGuard checks when WorldGuard is installed |
+| `hooks.worldguard.deny-partial-breaks` | `true` | Cancel the whole cut if any scanned block is protected |
+| `hooks.placeholderapi.enabled` | `true` | Register the PlaceholderAPI expansion when available |
+| `update-checker.enabled` | `true` | Check Modrinth for a compatible newer version at startup |
 
-- `behavior.cut-leaves` (default `true`) - also fell the tree's leaves when cutting. Leaves only decay once the whole trunk is felled and only when no log supports them anymore (vanilla leaf-decay rule), so leaves of a neighbouring tree that merely touch are never removed. They never consume tool durability.
-- `drops.leaf-drop-enabled` (default `true`) - whether felled leaves drop their natural vanilla drops (nothing, a stick, an apple for oak, ...). If `false`, felled leaves drop nothing.
-- `drops.preserve-tool-durability` (default `false`) - when `true`, cutting never costs durability; leaves are always free.
-- `hooks.worldguard.deny-partial-breaks` (default `true`) - cancel the whole cut if any protected block is inside the tree.
-- `hooks.worldguard` - per-region control via the custom `treecutter` flag: `/rg flag <region> treecutter allow` makes the plugin work there, `deny` disables it there (default: allow).
+Placed-log tracking is in memory only and is not restored after a server restart. Command tracking recognizes `setblock` and `fill` from entity or command-block contexts; plain console commands are not tracked.
+
+### Messages
+
+[`messages.yml`](src/main/resources/messages.yml) contains player, admin, usage, stats, and placeholder messages. Supported replacements include `{prefix}`, `{player}`, `{time}`, `{tool}`, `{max}`, `{count}`, `{type}`, `{remaining}`, `{needed}`, `{date}`, and `{percent}`. Both `&` color codes and literal `§` codes are rendered.
+
+The `blacklisted` message is normalized at runtime: legacy `/tvmsg off` is rewritten to `/tcmsg off`, and the hide-warning hint is appended if missing. To change the displayed prefix, set `config.yml` `prefix` to a nonblank value; leave it blank to use the `messages.yml` prefix.
 
 ---
 
-## Notes
+## Hooks, stats, and placeholders
 
-- `/tcmsg` does not show tab suggestions by design.
-- If a player is unblacklisted while offline, the green unblacklist notice appears on next join.
-- For region protection, keep `hooks.worldguard.enabled: true` and avoid giving `treecutter.bypass.worldguard` unless intended.
+### WorldGuard
+
+With WorldGuard installed and `hooks.worldguard.enabled: true`, TreeCutter registers a `treecutter` state flag with default `allow`. The hook checks build permission, `BLOCK_BREAK`, and the flag before felling.
+
+```text
+/rg flag <region> treecutter deny
+/rg flag <region> treecutter allow
+```
+
+Players with `treecutter.bypass.worldguard` bypass these checks. With `deny-partial-breaks: true`, one protected block cancels the entire cut.
+
+### PlaceholderAPI
+
+When PlaceholderAPI is installed and the hook is enabled, the plugin registers:
+
+```text
+%timber_status%
+```
+
+It returns the configured `placeholder-enabled` or `placeholder-disabled` message based on the player's current TreeCutter state.
+
+### Statistics
+
+`stats.yml` records one tree cut, per-material log counts, and first/last cut times. Data is shown with `/tcadmin check <player>`, saved on disable, and auto-saved every five minutes. `/tcadmin reload` does not reload stats.
+
+### Update checker
+
+When `update-checker.enabled: true`, the plugin queries the Modrinth v2 API at startup with short timeouts, filters versions by server version and loader, and reports a newer version to the console and online OPs. The bug-report link is always logged. A pending notice is sent to OPs on later join. No files are downloaded automatically.
+
+---
+
+## Compatibility notes
+
+The repository encodes the following support surface:
+
+- Compiled against Paper API `1.20.1` with Java 17 bytecode.
+- `plugin.yml` declares `api-version: 1.20` and `folia-supported: true`.
+- The jar manifest advertises `Minecraft-Versions: 1.20.x - 26.x`.
+- Scheduler adapters select Folia or Bukkit scheduling at runtime.
+- Action bars use Paper or Spigot reflection where available and fall back to chat.
+
+These are build metadata and implementation signals. Runtime evidence comes from the compatibility workflow described below.
+
+---
+
+## Compatibility testing
+
+`.github/workflows/compatibility.yml` runs on pushes, pull requests, and manual dispatch. It uses the pinned builds in `.github/ci/server-builds.json`; the current pin is Minecraft `1.20.1` on Java `17`.
+
+| Check | What it does |
+|---|---|
+| Plugin build | Builds `TreeCutter-universal.jar` and verifies `plugin.yml` inside the archive. |
+| Functional tests | Runs JUnit + MockBukkit tests for lifecycle, commands, permissions, configuration, listeners, stats, and tree breaking. |
+| Bukkit API | Compiles every source against `spigot-api:1.20.1`, the Bukkit-compatible baseline. |
+| Paper / Purpur / Folia | Downloads the pinned server jar, accepts the EULA, installs the plugin, starts the server, checks `/plugins` output and logs, then sends `stop`. |
+| Spigot | Uses official BuildTools at a pinned build number to build the pinned Minecraft revision, then runs the same server checks. |
+
+Each platform is an independent job. It records download/build, server startup, plugin load, and runtime log validation separately. Failures are reported separately, server logs are uploaded as artifacts, and the final `Compatibility report` job renders a result table from those artifacts in the GitHub Actions summary. The workflow does not merge pull requests.
+
+Bukkit is an API, not a separate modern server distribution. The Bukkit API job reports API compatibility only; the Spigot server job supplies the available Bukkit-family runtime check. No standalone CraftBukkit runtime test is claimed.
+
+To change the tested Minecraft version, add a pinned entry to `.github/ci/server-builds.json`, then run the workflow manually with that version. Unsupported versions fail during version resolution.
+
+---
+
+## Project structure
+
+```text
+.
+├── .github/
+│   ├── ci/server-builds.json
+│   ├── scripts/                 # server download, startup, validation, reporting
+│   └── workflows/compatibility.yml
+├── build.gradle
+├── settings.gradle
+├── gradle.properties
+├── gradlew / gradlew.bat
+├── gradle/wrapper/
+│   └── gradle-wrapper.properties
+├── src/test/                    # JUnit + MockBukkit tests
+└── src/main/
+    ├── java/org/Fluxoah/treeCutter/
+    │   ├── TreeCutter.java
+    │   ├── commands/       # /tc, /tcadmin, /tcmsg
+    │   ├── hooks/          # WorldGuard integration
+    │   ├── listeners/      # felling, placement tracking, notices, visibility
+    │   ├── managers/       # config, messages, permissions, stats, notices
+    │   ├── placeholders/   # PlaceholderAPI expansion
+    │   └── utils/          # tree scan, updates, action bars, schedulers
+    └── resources/
+        ├── plugin.yml
+        ├── config.yml
+        └── messages.yml
+```
+
+---
+
+## Media
+
+Gameplay clip:
+
+<video src="Vice_Clip_2_Minecraft-trim.mp4" controls playsinline width="720"></video>
+
+
+---
+
+## License
+
+[Creative Commons Attribution-NonCommercial 4.0 International](LICENSE) © 2026 Fluxoah.

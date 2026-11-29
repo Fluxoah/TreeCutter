@@ -5,6 +5,7 @@ import org.Fluxoah.treeCutter.managers.ConfigManager;
 import org.Fluxoah.treeCutter.managers.MessageManager;
 import org.Fluxoah.treeCutter.managers.PermissionManager;
 import org.Fluxoah.treeCutter.managers.StatsManager;
+import org.Fluxoah.treeCutter.utils.PlayerUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
@@ -140,10 +141,12 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
     }
 
     private void handleReload(CommandSender sender) {
-        plugin.getConfigManager().loadConfig();
-        plugin.getMessageManager().loadMessages();
-        plugin.getPermissionManager().applyCommandPermissions();
-        sender.sendMessage(msg.getMessage("config-reloaded"));
+        plugin.getScheduler().runGlobal(() -> {
+            plugin.getConfigManager().loadConfig();
+            plugin.getMessageManager().loadMessages();
+            plugin.getPermissionManager().applyCommandPermissions();
+            sender.sendMessage(msg.getMessage("config-reloaded"));
+        });
     }
 
     private void handleBlacklist(CommandSender sender, String[] args) {
@@ -171,7 +174,10 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 if (target.isOnline()) {
                     Player online = target.getPlayer();
                     if (online != null) {
-                        online.updateCommands();
+                        plugin.getScheduler().runEntityTimer(online, self -> {
+                            self.cancel();
+                            PlayerUtil.updateCommands(online);
+                        }, 1L, 20L);
                     }
                 }
                 sender.sendMessage(msg.format("player-blacklisted", "player", readableName(target, args[2])));
@@ -192,7 +198,10 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 if (target.isOnline()) {
                     Player online = target.getPlayer();
                     if (online != null) {
-                        online.updateCommands();
+                        plugin.getScheduler().runEntityTimer(online, self -> {
+                            self.cancel();
+                            PlayerUtil.updateCommands(online);
+                        }, 1L, 20L);
                     }
                 }
                 sender.sendMessage(msg.format("player-unblacklisted", "player", readableName(target, args[2])));
@@ -351,10 +360,10 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
 
 
     private List<String> suggestPlayers(String prefix) {
+        refreshOfflinePlayerCache();
         String lowerPrefix = prefix.toLowerCase(Locale.ROOT);
         java.util.Set<String> names = new java.util.HashSet<>(offlineNameCache);
         Bukkit.getOnlinePlayers().forEach(player -> names.add(player.getName()));
-        refreshOfflinePlayerCache();
         return names.stream()
                 .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(lowerPrefix))
                 .sorted()

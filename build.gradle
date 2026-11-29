@@ -1,240 +1,128 @@
-
-
-
-
-
-
-
-
-
-
-
-
 plugins {
+    id 'java'
     id 'base'
 }
 
 defaultTasks 'buildAll'
 
+group = 'org.Fluxoah'
+version = '3.0.0'
+description = 'Fast tree felling with optional WorldGuard protection checks and PlaceholderAPI support.'
 
-
-
-
-
-
-
-def versionMeta = [
-    '1.21'    : [api: '1.21-R0.1-SNAPSHOT',          java: 21],
-    '1.21.1'  : [api: '1.21.1-R0.1-SNAPSHOT',        java: 21],
-    '1.21.2'  : [api: '1.21.3-R0.1-SNAPSHOT',        java: 21],
-    '1.21.3'  : [api: '1.21.3-R0.1-SNAPSHOT',        java: 21],
-    '1.21.4'  : [api: '1.21.4-R0.1-SNAPSHOT',        java: 21],
-    '1.21.5'  : [api: '1.21.5-R0.1-SNAPSHOT',        java: 21],
-    '1.21.6'  : [api: '1.21.6-R0.1-SNAPSHOT',        java: 21],
-    '1.21.7'  : [api: '1.21.7-R0.1-SNAPSHOT',        java: 21],
-    '1.21.8'  : [api: '1.21.8-R0.1-SNAPSHOT',        java: 21],
-    '1.21.9'  : [api: '1.21.9-R0.1-SNAPSHOT',        java: 21],
-    '1.21.10' : [api: '1.21.10-R0.1-SNAPSHOT',       java: 21],
-    '1.21.11' : [api: '1.21.11-R0.1-SNAPSHOT',       java: 21],
-    '26.1'    : [api: '26.1.2.build.53-stable',      java: 25],
-    '26.1.1'  : [api: '26.1.2.build.53-stable',      java: 25],
-    '26.1.2'  : [api: '26.1.2.build.53-stable',      java: 25],
-    '26.2'    : [api: '26.2.build.83-stable',        java: 25],
-
-    'universal' : [api: '1.21-R0.1-SNAPSHOT',        java: 21],
-]
-
-
-def sharedJava = file('src/main/java')
-def sharedResources = file('src/main/resources')
-
-ext.pluginVersion = '3.0.0'
-ext.versionMeta = versionMeta
-ext.sharedJava = sharedJava
-ext.sharedResources = sharedResources
-
-subprojects {
-    apply plugin: 'java'
-
-    group = 'org.Fluxoah'
-    version = rootProject.ext.pluginVersion
-
-
-    def mcVersion = project.name.replaceFirst('^v', '').replace('_', '.')
-    def meta = rootProject.ext.versionMeta[mcVersion]
-    if (meta == null) {
-        throw new org.gradle.api.GradleException("No metadata defined for Minecraft version ${mcVersion}")
+repositories {
+    mavenCentral()
+    maven {
+        name = 'papermc'
+        url = 'https://repo.papermc.io/repository/maven-public/'
     }
-
-
-
-
-    def sharedRes = rootProject.ext.sharedResources
-
-    repositories {
-        mavenCentral()
-        maven {
-            name = 'papermc'
-            url = 'https://repo.papermc.io/repository/maven-public/'
-        }
-        maven {
-            name = 'enginehub'
-            url = 'https://maven.enginehub.org/repo/'
-        }
-        maven {
-            name = 'placeholderapi'
-            url = 'https://repo.helpch.at/releases/'
-        }
+    maven {
+        name = 'enginehub'
+        url = 'https://maven.enginehub.org/repo/'
     }
-
-    dependencies {
-        compileOnly "io.papermc.paper:paper-api:${meta.api}"
-        compileOnly 'com.sk89q.worldguard:worldguard-bukkit:7.0.14'
-        compileOnly 'me.clip:placeholderapi:2.11.6'
+    maven {
+        name = 'placeholderapi'
+        url = 'https://repo.helpch.at/releases/'
     }
-
-
-
-
-
-    if (meta.java == 25) {
-        configurations.configureEach {
-            resolutionStrategy.force(
-                    'com.google.guava:guava:33.5.0-jre',
-                    'com.google.code.gson:gson:2.13.2',
-                    'org.yaml:snakeyaml:2.2',
-                    'org.joml:joml:1.10.8',
-                    'it.unimi.dsi:fastutil:8.5.18',
-                    'org.apache.logging.log4j:log4j-api:2.25.2',
-                    'org.slf4j:slf4j-api:2.0.17',
-                    'com.mojang:brigadier:1.3.10',
-                    'org.checkerframework:checker-qual:3.49.2'
-            )
-        }
-    }
-
-
-    java {
-        toolchain {
-
-
-            languageVersion = JavaLanguageVersion.of(25)
-        }
-    }
-
-    tasks.withType(JavaCompile).configureEach {
-        options.encoding = 'UTF-8'
-        options.release.set(meta.java as Integer)
-        options.compilerArgs.add('-Xlint:deprecation,unchecked')
-    }
-
-    sourceSets {
-        main {
-            java {
-
-                srcDir rootProject.ext.sharedJava
-                def overlay = file("${projectDir}/src/main/java")
-                if (overlay.exists()) {
-                    srcDir overlay
-                }
-            }
-            resources {
-                srcDir(sharedRes)
-
-                exclude 'plugin.yml'
-                def overlayRes = file("${projectDir}/src/main/resources")
-                if (overlayRes.exists()) {
-                    srcDir overlayRes
-                }
-            }
-        }
-    }
-
-
-    def generatedResources = layout.buildDirectory.dir('generated/resources/main')
-    sourceSets.main.output.dir(generatedResources)
-
-    task generatePluginYml {
-
-
-        def templateDir = sharedRes
-        def pluginVersionValue = rootProject.ext.pluginVersion
-        inputs.file(new File(templateDir, 'plugin.yml'))
-        inputs.property('version', pluginVersionValue)
-        inputs.property('apiVersion', '1.21')
-        inputs.property('foliaSupported', 'true')
-        outputs.dir(generatedResources)
-        doLast {
-            def outDir = generatedResources.get().asFile
-            outDir.mkdirs()
-            def template = new File(templateDir, 'plugin.yml').text
-            def rendered = template
-                    .replace('${version}', pluginVersionValue)
-                    .replace('${apiVersion}', '1.21')
-                    .replace('${foliaSupported}', 'true')
-            new File(outDir, 'plugin.yml').text = rendered
-        }
-    }
-
-    tasks.named('processResources') {
-        dependsOn tasks.named('generatePluginYml')
-    }
-
-    jar {
-        archiveClassifier.set('')
-        archiveFileName.set("TreeCutter-${mcVersion}.jar")
-        manifest {
-            attributes(
-                    'Implementation-Title': 'TreeCutter',
-                    'Implementation-Version': rootProject.ext.pluginVersion,
-                    'Minecraft-Versions': mcVersion == 'universal' ? '1.21 - 26.2' : mcVersion
-            )
-        }
+    maven {
+        name = 'spigot'
+        url = 'https://hub.spigotmc.org/nexus/content/repositories/snapshots/'
     }
 }
 
-
-
-
-
-def versionGroup = { String mc ->
-    if (mc.startsWith('1.21')) {
-        return '1.21.x'
-    }
-    if (mc.startsWith('26')) {
-        return '26.x'
-    }
-    if (mc == 'universal') {
-        return 'universal'
-    }
-    return mc
+configurations {
+    bukkitApiCompileOnly
 }
+
+dependencies {
+    // Compile against the oldest supported API; the jar must run on newer servers.
+    compileOnly 'io.papermc.paper:paper-api:1.20.1-R0.1-SNAPSHOT'
+    compileOnly 'com.sk89q.worldguard:worldguard-bukkit:7.0.9'
+    compileOnly 'me.clip:placeholderapi:2.11.6'
+    compileOnly 'org.jetbrains:annotations:24.1.0'
+
+    bukkitApiCompileOnly 'org.spigotmc:spigot-api:1.20.1-R0.1-SNAPSHOT'
+    bukkitApiCompileOnly 'com.sk89q.worldguard:worldguard-bukkit:7.0.9'
+    bukkitApiCompileOnly 'me.clip:placeholderapi:2.11.6'
+    bukkitApiCompileOnly 'org.jetbrains:annotations:24.1.0'
+
+    testImplementation 'com.github.seeseemelk:MockBukkit-v1.20:3.46.0'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.1'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.1'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release.set(17)
+    options.compilerArgs.add('-Xlint:deprecation,unchecked')
+}
+
+tasks.register('compileBukkitApi', JavaCompile) {
+    group = 'verification'
+    description = 'Compiles all sources against the Spigot/Bukkit API baseline.'
+    source = sourceSets.main.java
+    classpath = configurations.bukkitApiCompileOnly
+    destinationDirectory = layout.buildDirectory.dir('classes/java/bukkitApi')
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('compileBukkitApi')
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+def renderedVersion = version.toString()
+def renderedApiVersion = '1.20'
+def renderedFoliaSupported = 'true'
+
+processResources {
+    filesMatching('plugin.yml') {
+        expand(
+                version: renderedVersion,
+                apiVersion: renderedApiVersion,
+                foliaSupported: renderedFoliaSupported
+        )
+    }
+}
+
+def libsDir = layout.buildDirectory.dir('libs')
+def legacyProjectsDir = layout.buildDirectory.dir('subprojects')
+def universalJarName = 'TreeCutter-universal.jar'
+
+tasks.register('pruneLibs') {
+    doLast {
+        File directory = libsDir.get().asFile
+        directory.listFiles()?.each { File entry ->
+            if (entry.name != universalJarName) {
+                if (entry.isDirectory()) entry.deleteDir() else entry.delete()
+            }
+        }
+
+        File legacy = legacyProjectsDir.get().asFile
+        if (legacy.exists()) legacy.deleteDir()
+    }
+}
+
+jar {
+    dependsOn tasks.named('pruneLibs')
+    archiveFileName.set(universalJarName)
+    manifest {
+        attributes(
+                'Implementation-Title': 'TreeCutter',
+                'Implementation-Version': project.version,
+                'Minecraft-Versions': '1.20.x - 26.x'
+        )
+    }
+}
+
+def universalJar = tasks.named('jar').get().archiveFile.get().asFile
 
 tasks.register('buildAll') {
     group = 'build'
-    description = 'Builds a TreeCutter jar for every supported Minecraft version.'
-
-
-    def outputDir = layout.buildDirectory.dir('libs').get().asFile
-    def versionedJars = subprojects.collect { sub ->
-        def mc = sub.name.replaceFirst('^v', '').replace('_', '.')
-        [dir: versionGroup(mc), jar: sub.tasks.named('jar').get().archiveFile.get().asFile]
-    }
-    dependsOn subprojects.collect { it.tasks.named('jar') }
+    description = 'Builds the single universal TreeCutter jar.'
+    dependsOn tasks.named('jar')
     doLast {
-        outputDir.deleteDir()
-        outputDir.mkdirs()
-        versionedJars.each { entry ->
-            def jar = entry.jar
-            if (jar.exists()) {
-                def groupDir = new File(outputDir, entry.dir)
-                groupDir.mkdirs()
-                java.nio.file.Files.copy(
-                        jar.toPath(),
-                        new File(groupDir, jar.name).toPath(),
-                        java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-                println "Collected ${groupDir.name}/${jar.name}"
-            }
-        }
+        println "Built ${universalJar}"
     }
 }

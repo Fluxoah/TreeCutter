@@ -10,6 +10,7 @@ import org.bukkit.block.Block;
 import org.bukkit.command.BlockCommandSender;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
+import org.bukkit.event.Cancellable;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -32,7 +33,7 @@ public class PlacedLogListener implements Listener {
         this.placedLogs = plugin.getPlacedLogManager();
     }
 
-    @EventHandler(ignoreCancelled = true)
+    @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
     public void onBlockPlace(BlockPlaceEvent event) {
         if (!config.isTrackPlayerPlacedLogs()) {
             return;
@@ -43,7 +44,7 @@ public class PlacedLogListener implements Listener {
         }
     }
 
-    @EventHandler(ignoreCancelled = true)
+    @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
     public void onBlockBreak(BlockBreakEvent event) {
         if (config.getLogTypes().contains(event.getBlock().getType())) {
             placedLogs.untrack(event.getBlock());
@@ -55,7 +56,7 @@ public class PlacedLogListener implements Listener {
         if (!config.isTrackCommandPlacedLogs()) {
             return;
         }
-        trackPlacedLogsFromCommand(event.getPlayer(), event.getMessage());
+        trackPlacedLogsFromCommand(event.getPlayer(), event.getMessage(), event);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -63,10 +64,10 @@ public class PlacedLogListener implements Listener {
         if (!config.isTrackCommandPlacedLogs()) {
             return;
         }
-        trackPlacedLogsFromCommand(event.getSender(), event.getCommand());
+        trackPlacedLogsFromCommand(event.getSender(), event.getCommand(), event);
     }
 
-    private void trackPlacedLogsFromCommand(CommandSender sender, String rawCommand) {
+    private void trackPlacedLogsFromCommand(CommandSender sender, String rawCommand, Cancellable commandEvent) {
         if (rawCommand == null || rawCommand.isBlank()) {
             return;
         }
@@ -91,16 +92,16 @@ public class PlacedLogListener implements Listener {
         }
 
         if ("setblock".equals(root)) {
-            trackFromSetBlock(args, context);
+            trackFromSetBlock(args, context, commandEvent);
             return;
         }
 
         if ("fill".equals(root)) {
-            trackFromFill(args, context);
+            trackFromFill(args, context, commandEvent);
         }
     }
 
-    private void trackFromSetBlock(String[] args, CommandContext context) {
+    private void trackFromSetBlock(String[] args, CommandContext context, Cancellable commandEvent) {
         if (args.length < 5) {
             return;
         }
@@ -117,10 +118,21 @@ public class PlacedLogListener implements Listener {
             return;
         }
 
-        plugin.getScheduler().runGlobal(() -> placedLogs.trackPlacedLog(context.world(), x, y, z));
+        Location location = new Location(context.world(), x, y, z);
+        plugin.getScheduler().runGlobalLater(() -> {
+            if (commandEvent.isCancelled()) {
+                return;
+            }
+            plugin.getScheduler().runAt(location, () -> {
+                Block block = location.getBlock();
+                if (config.getLogTypes().contains(block.getType())) {
+                    placedLogs.trackPlacedLog(block);
+                }
+            });
+        }, 1L);
     }
 
-    private void trackFromFill(String[] args, CommandContext context) {
+    private void trackFromFill(String[] args, CommandContext context, Cancellable commandEvent) {
         if (args.length < 8) {
             return;
         }
@@ -152,15 +164,24 @@ public class PlacedLogListener implements Listener {
             return;
         }
 
-        plugin.getScheduler().runGlobal(() -> {
+        plugin.getScheduler().runGlobalLater(() -> {
+            if (commandEvent.isCancelled()) {
+                return;
+            }
             for (int x = minX; x <= maxX; x++) {
                 for (int y = minY; y <= maxY; y++) {
                     for (int z = minZ; z <= maxZ; z++) {
-                        placedLogs.trackPlacedLog(context.world(), x, y, z);
+                        Location location = new Location(context.world(), x, y, z);
+                        plugin.getScheduler().runAt(location, () -> {
+                            Block block = location.getBlock();
+                            if (config.getLogTypes().contains(block.getType())) {
+                                placedLogs.trackPlacedLog(block);
+                            }
+                        });
                     }
                 }
             }
-        });
+        }, 1L);
     }
 
     private CommandContext resolveContext(CommandSender sender) {

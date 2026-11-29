@@ -36,7 +36,7 @@ public class MessageManager {
         if (message == null) {
             return "\u00A7cMissing message: " + key;
         }
-        return colorize(applyPrefix(message));
+        return render(message);
     }
 
     public String getMessageWithPrefix(String key) {
@@ -48,7 +48,7 @@ public class MessageManager {
         if (message == null) {
             return "\u00A7cMissing message: " + key;
         }
-        String processed = colorize(applyReplacements(applyPrefix(message), replacements));
+        String processed = render(message, replacements);
         if (message.contains("{prefix}")) {
             return processed;
         }
@@ -56,7 +56,11 @@ public class MessageManager {
     }
 
     public String format(String key, String... replacements) {
-        return applyReplacements(getMessage(key), replacements);
+        String message = getRawMessage(key);
+        if (message == null) {
+            return "\u00A7cMissing message: " + key;
+        }
+        return render(message, replacements);
     }
 
     public java.util.List<String> formatList(String key, String... replacements) {
@@ -66,13 +70,17 @@ public class MessageManager {
         }
         java.util.List<String> result = new java.util.ArrayList<>(lines.size());
         for (String line : lines) {
-            result.add(colorize(applyReplacements(applyPrefix(line), replacements)));
+            result.add(render(line, replacements));
         }
         return result;
     }
 
     public String getPrefix() {
         return prefix;
+    }
+
+    private String render(String message, String... replacements) {
+        return applyReplacements(colorize(applyPrefix(message)), replacements);
     }
 
     private String applyReplacements(String message, String... replacements) {

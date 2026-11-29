@@ -23,7 +23,7 @@ import org.bukkit.command.PluginCommand;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
-public final class TreeCutter extends JavaPlugin {
+public class TreeCutter extends JavaPlugin {
 
     private ConfigManager configManager;
     private MessageManager messageManager;
@@ -71,7 +71,7 @@ public final class TreeCutter extends JavaPlugin {
         permissionManager.applyCommandPermissions();
         startAutoSaveTask();
 
-        getLogger().info("Enabled TreeCutter v" + getPluginMeta().getVersion()
+        getLogger().info("Enabled TreeCutter v" + getDescription().getVersion()
                 + (scheduler.isFolia() ? " (Folia)" : ""));
 
         startUpdateCheck();
@@ -88,7 +88,7 @@ public final class TreeCutter extends JavaPlugin {
         if (statsManager != null) {
             statsManager.saveStats();
         }
-        getLogger().info("Disabled TreeCutter v" + getPluginMeta().getVersion());
+        getLogger().info("Disabled TreeCutter v" + getDescription().getVersion());
     }
 
     private void registerCommands() {

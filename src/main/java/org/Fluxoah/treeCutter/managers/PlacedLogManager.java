@@ -4,13 +4,13 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 
-import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class PlacedLogManager {
 
    private final ConfigManager config;
-   private final Set<Location> trackedPlacedLogs = new HashSet<>();
+   private final Set<Location> trackedPlacedLogs = ConcurrentHashMap.newKeySet();
 
    public PlacedLogManager(ConfigManager config) {
       this.config = config;
@@ -30,9 +30,6 @@ public class PlacedLogManager {
       if (world == null) {
          return;
       }
-      if (!config.getLogTypes().contains(world.getBlockAt(x, y, z).getType())) {
-         return;
-      }
       trackedPlacedLogs.add(new Location(world, x, y, z));
    }
 
@@ -43,10 +40,14 @@ public class PlacedLogManager {
       trackedPlacedLogs.remove(block.getLocation());
    }
 
+   public boolean isPlaced(Block block) {
+      return block != null && trackedPlacedLogs.contains(block.getLocation());
+   }
+
    public boolean filterPlacedLogs(Iterable<Block> blocks) {
 
       for (Block block : blocks) {
-         if (trackedPlacedLogs.contains(block.getLocation())) {
+         if (isPlaced(block)) {
             return true;
          }
       }
