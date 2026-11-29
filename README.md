@@ -8,7 +8,7 @@
 [![Java 17](https://img.shields.io/badge/Java-17-orange.svg)](build.gradle)
 [![License: CC BY-NC 4.0](https://img.shields.io/badge/license-CC%20BY--NC%204.0-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Paper%20%7C%20Purpur%20%7C%20Spigot%20%7C%20Folia-blue)](#compatibility-notes)
-[![Modrinth](https://img.shields.io/badge/Modrinth-Plugin-1BD96A)](https://modrinth.com/plugin/tree-cutter+)
+[![Platform Modrinth](https://img.shields.io/badge/Platform-Modrinth-1BD96A)](https://modrinth.com/plugin/tree-cutter+)
 
 TreeCutter fells connected trees when a player sneaks and breaks a log. It handles tool durability, drops, cooldowns, blacklists, statistics, optional WorldGuard checks, and PlaceholderAPI placeholders in one jar.
 
