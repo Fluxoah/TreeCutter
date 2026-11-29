@@ -1,6 +1,6 @@
 # Changelog
 
-TreeCutter versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html): `MAJOR.MINOR.PATCH`, with optional `-prerelease` and `+build` suffixes.
+TreeCutter versions use `MAJOR.MINOR.PATCH`, with optional `-prerelease` and `+build` suffixes.
 
 ## 3.1.0 - 2026-11-29
 
@@ -14,7 +14,7 @@ Minor release. Adds compatibility verification, new admin commands, scheduler im
 - `/tcadmin server [on|off]` and `/tcadmin status [player]` with dedicated permissions and tab completion.
 - Folia-aware scheduler adapters for region-aware log and leaf work.
 - Runtime action-bar support with Paper/Spigot reflection and chat fallback.
-- Muted gameplay clip embedded in the README.
+- Gameplay clip embedded in the README.
 
 ### Changed
 
@@ -30,4 +30,5 @@ Minor release. Adds compatibility verification, new admin commands, scheduler im
 - Command-placed log tracking ignores cancelled `setblock` / `fill` events and runs as a monitor listener.
 - Configuration and player-state collections are concurrency-safe; state writes are synchronized and `/tcadmin reload` runs through the global scheduler.
 - Update checker logs a clear message when no compatible Modrinth release is found.
-- Broken Paper, Purpur, and Modrinth banner images in the README were replaced with a single Modrinth badge matching the other badges.
+- Broken Paper, Purpur, and Modrinth banner images in the README were replaced with standard-style Platform and Modrinth badges.
+- Compatibility workflow now invokes shell scripts with `bash`, and all scripts are executable, preventing GitHub Actions permission failures.

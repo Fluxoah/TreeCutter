@@ -39,12 +39,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Resolve pinned builds and Java version
         id: resolve
-        run: .github/scripts/resolve-version.sh "$MC_VERSION"
+        run: bash .github/scripts/resolve-version.sh "$MC_VERSION"
       - name: Record result
         if: always()
         env:
           RESOLVE_OUTCOME: ${{ steps.resolve.outcome }}
-        run: .github/scripts/write-status.sh status.json resolve "Version resolution" "$RESOLVE_OUTCOME" skipped skipped skipped skipped build "Minecraft $MC_VERSION"
+        run: bash .github/scripts/write-status.sh status.json resolve "Version resolution" "$RESOLVE_OUTCOME" skipped skipped skipped skipped build "Minecraft $MC_VERSION"
       - name: Upload status
         if: always()
         uses: actions/upload-artifact@v4
@@ -72,7 +72,7 @@ jobs:
         run: gradle --no-daemon clean buildAll
       - name: Verify plugin jar
         id: verify
-        run: .github/scripts/verify-plugin-jar.sh build/libs/TreeCutter-universal.jar
+        run: bash .github/scripts/verify-plugin-jar.sh build/libs/TreeCutter-universal.jar
       - name: Record result
         if: always()
         env:
@@ -83,7 +83,7 @@ jobs:
           if [[ "$JAR_OUTCOME" == success && "$VERIFY_OUTCOME" == success ]]; then
             status=success
           fi
-          .github/scripts/write-status.sh status.json plugin-build "Plugin build" "$status" skipped skipped skipped skipped build "TreeCutter-universal.jar"
+          bash .github/scripts/write-status.sh status.json plugin-build "Plugin build" "$status" skipped skipped skipped skipped build "TreeCutter-universal.jar"
       - name: Upload plugin jar
         if: always()
         uses: actions/upload-artifact@v4
@@ -120,7 +120,7 @@ jobs:
         if: always()
         env:
           TEST_OUTCOME: ${{ steps.test.outcome }}
-        run: .github/scripts/write-status.sh status.json functional-tests "Functional tests" skipped skipped skipped skipped "$TEST_OUTCOME" tests "JUnit + MockBukkit"
+        run: bash .github/scripts/write-status.sh status.json functional-tests "Functional tests" skipped skipped skipped skipped "$TEST_OUTCOME" tests "JUnit + MockBukkit"
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -159,7 +159,7 @@ jobs:
         if: always()
         env:
           COMPILE_OUTCOME: ${{ steps.compile.outcome }}
-        run: .github/scripts/write-status.sh status.json bukkit-api "Bukkit API" "$COMPILE_OUTCOME" skipped skipped skipped skipped api "Spigot API 1.20.1 compile baseline; no standalone CraftBukkit runtime"
+        run: bash .github/scripts/write-status.sh status.json bukkit-api "Bukkit API" "$COMPILE_OUTCOME" skipped skipped skipped skipped api "Spigot API 1.20.1 compile baseline; no standalone CraftBukkit runtime"
       - name: Upload status
         if: always()
         uses: actions/upload-artifact@v4
@@ -196,22 +196,27 @@ jobs:
         id: download_server
         env:
           PLATFORM: ${{ matrix.platform }}
-        run: .github/scripts/download-server.sh "$PLATFORM" "$MC_VERSION" "$RUNNER_TEMP/server" "$SERVER_PIN" "$SERVER_PIN_EXTRA"
+        run: bash .github/scripts/download-server.sh "$PLATFORM" "$MC_VERSION" "$RUNNER_TEMP/server" "$SERVER_PIN" "$SERVER_PIN_EXTRA"
+      - name: Install plugin jar
+        run: |
+          mkdir -p "$RUNNER_TEMP/server/plugins"
+          cp build/libs/TreeCutter-universal.jar "$RUNNER_TEMP/server/plugins/"
+          test -s "$RUNNER_TEMP/server/plugins/TreeCutter-universal.jar"
       - name: Start server
         id: start_server
         env:
           PLATFORM: ${{ matrix.platform }}
-        run: .github/scripts/run-server.sh "$RUNNER_TEMP/server" "$RUNNER_TEMP/$PLATFORM.log"
+        run: bash .github/scripts/run-server.sh "$RUNNER_TEMP/server" "$RUNNER_TEMP/$PLATFORM.log"
       - name: Verify plugin load
         id: verify_plugin
         env:
           PLATFORM: ${{ matrix.platform }}
-        run: .github/scripts/verify-plugin-load.sh "$RUNNER_TEMP/$PLATFORM.log"
+        run: bash .github/scripts/verify-plugin-load.sh "$RUNNER_TEMP/$PLATFORM.log"
       - name: Inspect server log
         id: validate_log
         env:
           PLATFORM: ${{ matrix.platform }}
-        run: .github/scripts/validate-server-log.sh "$RUNNER_TEMP/$PLATFORM.log"
+        run: bash .github/scripts/validate-server-log.sh "$RUNNER_TEMP/$PLATFORM.log"
       - name: Record result
         if: always()
         env:
@@ -219,7 +224,7 @@ jobs:
           SERVER_BUILD: ${{ steps.download_server.outputs.build }}
         run: |
           details="Minecraft $MC_VERSION; server build ${SERVER_BUILD:-unknown}"
-          .github/scripts/write-status.sh status.json "$PLATFORM" "$PLATFORM_LABEL" \
+          bash .github/scripts/write-status.sh status.json "$PLATFORM" "$PLATFORM_LABEL" \
             "${{ steps.download_server.outcome }}" \
             "${{ steps.start_server.outcome }}" \
             "${{ steps.verify_plugin.outcome }}" \

@@ -7,7 +7,8 @@
 [![Modrinth downloads](https://img.shields.io/modrinth/dt/tree-cutter%2B)](https://modrinth.com/plugin/tree-cutter+)
 [![Java 17](https://img.shields.io/badge/Java-17-orange.svg)](build.gradle)
 [![License: CC BY-NC 4.0](https://img.shields.io/badge/license-CC%20BY--NC%204.0-blue.svg)](LICENSE)
-[![Modrinth](https://img.shields.io/badge/Modrinth-1BD96A)](https://modrinth.com/plugin/tree-cutter+)
+[![Platform](https://img.shields.io/badge/Platform-Paper%20%7C%20Purpur%20%7C%20Spigot%20%7C%20Folia-blue)](#compatibility-notes)
+[![Modrinth](https://img.shields.io/badge/Modrinth-Plugin-1BD96A)](https://modrinth.com/plugin/tree-cutter+)
 
 TreeCutter fells connected trees when a player sneaks and breaks a log. It handles tool durability, drops, cooldowns, blacklists, statistics, optional WorldGuard checks, and PlaceholderAPI placeholders in one jar.
 
@@ -456,7 +457,7 @@ To change the tested Minecraft version, add a pinned entry to `.github/ci/server
 
 ## Versioning
 
-TreeCutter uses [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html): `MAJOR.MINOR.PATCH`, with optional `-prerelease` and `+build` suffixes.
+TreeCutter versions use `MAJOR.MINOR.PATCH`, with optional `-prerelease` and `+build` suffixes.
 
 - `MAJOR`: incompatible behavior, configuration, or API changes.
 - `MINOR`: backward-compatible features.
@@ -507,7 +508,7 @@ Release notes live in [`CHANGELOG.md`](CHANGELOG.md). Current release: `3.1.0`, 
 
 ## Media
 
-Muted gameplay clip:
+Gameplay clip:
 
 <video src="Vice_Clip_2_Minecraft-trim.mp4" controls playsinline width="720"></video>
 
