@@ -512,6 +512,8 @@ Gameplay clip:
 
 <video src="Vice_Clip_2_Minecraft-trim.mp4" controls playsinline width="720"></video>
 
+[Watch or download the clip](Vice_Clip_2_Minecraft-trim.mp4).
+
 
 ---
 
