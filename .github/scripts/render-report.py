@@ -16,15 +16,22 @@ for path in artifacts.glob("status-*/status.json"):
     if isinstance(data, dict) and "platform" in data:
         statuses[data["platform"]] = data
 
-rows = [
-    ("resolve", "Version resolution"),
-    ("plugin-build", "Plugin build"),
-    ("functional-tests", "Functional tests"),
-    ("bukkit-api", "Bukkit API"),
-    ("paper", "Paper"),
-    ("purpur", "Purpur"),
-    ("spigot", "Spigot"),
-    ("folia", "Folia"),
+preferred = [
+    "resolve",
+    "plugin-build",
+    "functional-tests",
+    "bukkit-api",
+    "paper",
+    "purpur",
+    "spigot",
+    "folia",
+]
+base_keys = preferred if any(key in statuses for key in preferred) else []
+rows = [(key, key.replace("-", " ").title()) for key in base_keys]
+rows += [
+    (key, statuses[key].get("label", key.replace("-", " ").title()))
+    for key in sorted(statuses)
+    if key not in preferred
 ]
 
 success_results = {"Built", "Tests passed", "API compatible", "Compatible"}
@@ -65,7 +72,7 @@ else:
     lines.append("**Overall: PASS** — all configured checks reported success.")
 
 lines.append("")
-lines.append("Server logs are preserved in the `server-logs-<platform>` artifacts.")
+lines.append("Server logs are preserved in the server log artifacts.")
 lines.append("")
 
 report = "\n".join(lines)

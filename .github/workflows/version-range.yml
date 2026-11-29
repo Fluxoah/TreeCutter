@@ -1,0 +1,142 @@
+name: Version range tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  GRADLE_VERSION: '9.2.0'
+
+jobs:
+  discover:
+    name: Discover supported versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.discover.outputs.matrix }}
+      count: ${{ steps.discover.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Discover stable versions from 1.20.x through 26.x
+        id: discover
+        run: python3 .github/scripts/discover-versions.py
+
+  plugin_build:
+    name: Build plugin jar
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+      - name: Build universal jar
+        run: gradle --no-daemon clean buildAll
+      - name: Verify plugin jar
+        run: bash .github/scripts/verify-plugin-jar.sh build/libs/TreeCutter-universal.jar
+      - name: Upload plugin jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: version-range-plugin-jar
+          path: build/libs/TreeCutter-universal.jar
+          if-no-files-found: error
+
+  server_tests:
+    name: ${{ matrix.version }} ${{ matrix.platform }}
+    needs: [discover, plugin_build]
+    if: needs.discover.outputs.count != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.discover.outputs.matrix) }}
+    env:
+      SERVER_VERSION: ${{ matrix.version }}
+      SERVER_PLATFORM: ${{ matrix.platform }}
+      SERVER_PIN: ${{ matrix.pin }}
+      SERVER_PIN_EXTRA: ${{ matrix.pin_extra }}
+      PLATFORM_LABEL: ${{ matrix.label }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - name: Download plugin jar
+        uses: actions/download-artifact@v4
+        with:
+          name: version-range-plugin-jar
+          path: build/libs
+      - name: Download or build server
+        id: download_server
+        run: bash .github/scripts/download-server.sh "$SERVER_PLATFORM" "$SERVER_VERSION" "$RUNNER_TEMP/server" "$SERVER_PIN" "$SERVER_PIN_EXTRA"
+      - name: Install plugin jar
+        run: |
+          mkdir -p "$RUNNER_TEMP/server/plugins"
+          cp build/libs/TreeCutter-universal.jar "$RUNNER_TEMP/server/plugins/"
+          test -s "$RUNNER_TEMP/server/plugins/TreeCutter-universal.jar"
+      - name: Start server
+        id: start_server
+        run: bash .github/scripts/run-server.sh "$RUNNER_TEMP/server" "$RUNNER_TEMP/$SERVER_VERSION-$SERVER_PLATFORM.log"
+      - name: Verify plugin load
+        id: verify_plugin
+        run: bash .github/scripts/verify-plugin-load.sh "$RUNNER_TEMP/$SERVER_VERSION-$SERVER_PLATFORM.log"
+      - name: Inspect server log
+        id: validate_log
+        run: bash .github/scripts/validate-server-log.sh "$RUNNER_TEMP/$SERVER_VERSION-$SERVER_PLATFORM.log"
+      - name: Record result
+        if: always()
+        env:
+          SERVER_BUILD: ${{ steps.download_server.outputs.build }}
+        run: |
+          details="Minecraft $SERVER_VERSION; server build ${SERVER_BUILD:-unknown}"
+          bash .github/scripts/write-status.sh status.json \
+            "$SERVER_VERSION-$SERVER_PLATFORM" "$PLATFORM_LABEL" \
+            "${{ steps.download_server.outcome }}" \
+            "${{ steps.start_server.outcome }}" \
+            "${{ steps.verify_plugin.outcome }}" \
+            "${{ steps.validate_log.outcome }}" \
+            skipped platform "$details"
+      - name: Upload server logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: version-range-logs-${{ matrix.version }}-${{ matrix.platform }}
+          path: |
+            ${{ runner.temp }}/${{ matrix.version }}-${{ matrix.platform }}.log
+            ${{ runner.temp }}/server/logs/latest.log
+          if-no-files-found: warn
+      - name: Upload status
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: status-version-range-${{ matrix.version }}-${{ matrix.platform }}
+          path: status.json
+          if-no-files-found: warn
+
+  version_range_report:
+    name: Version range report
+    needs: [discover, plugin_build, server_tests]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download result artifacts
+        id: download_results
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: status-version-range-*
+          path: artifacts
+      - name: Render report
+        run: python3 .github/scripts/render-report.py artifacts

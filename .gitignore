@@ -29,3 +29,6 @@ logs/
 
 # Local test server
 test server/
+
+# Local publishing copy
+README-Modrinth.md

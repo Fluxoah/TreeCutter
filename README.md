@@ -453,6 +453,8 @@ Bukkit is an API, not a separate modern server distribution. The Bukkit API job 
 
 To change the tested Minecraft version, add a pinned entry to `.github/ci/server-builds.json`, then run the workflow manually with that version. Unsupported versions fail during version resolution.
 
+`.github/workflows/version-range.yml` discovers every published stable version from `1.20.x` through `26.x` from official sources, then runs the same server startup, plugin-load, and runtime checks for each platform/version combination with an available build. Spigot combinations use pinned official BuildTools builds. Combinations without an official build are not reported as passing.
+
 ---
 
 ## Versioning
