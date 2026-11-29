@@ -6,7 +6,12 @@ plugins {
 defaultTasks 'buildAll'
 
 group = 'org.Fluxoah'
-version = '3.0.0'
+def pluginVersion = (findProperty('pluginVersion') ?: '3.1.0').toString()
+def semVerPattern = '^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\\+([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?$'
+if (!(pluginVersion ==~ semVerPattern)) {
+    throw new GradleException("pluginVersion must follow Semantic Versioning 2.0.0: $pluginVersion")
+}
+version = pluginVersion
 description = 'Fast tree felling with optional WorldGuard protection checks and PlaceholderAPI support.'
 
 repositories {

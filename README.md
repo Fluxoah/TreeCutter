@@ -2,13 +2,12 @@
 
 # TreeCutter
 
+[![Version](https://img.shields.io/badge/version-3.1.0-blue.svg)](#versioning)
 [![Modrinth version](https://img.shields.io/modrinth/v/tree-cutter%2B)](https://modrinth.com/plugin/tree-cutter+/versions)
 [![Modrinth downloads](https://img.shields.io/modrinth/dt/tree-cutter%2B)](https://modrinth.com/plugin/tree-cutter+)
 [![Java 17](https://img.shields.io/badge/Java-17-orange.svg)](build.gradle)
 [![License: CC BY-NC 4.0](https://img.shields.io/badge/license-CC%20BY--NC%204.0-blue.svg)](LICENSE)
-[![Paper](https://raw.githubusercontent.com/Fluxoah/Banners/main/available_for_paper.png)](https://modrinth.com/plugin/tree-cutter+/versions?l=paper)
-[![Purpur](https://raw.githubusercontent.com/Fluxoah/Banners/main/available_for_pupur.png)](https://modrinth.com/plugin/tree-cutter+/versions?l=purpur)
-[![Modrinth](https://raw.githubusercontent.com/Fluxoah/Banners/main/available_on_modrinth.png)](https://modrinth.com/plugin/tree-cutter+)
+[![Modrinth](https://img.shields.io/badge/Modrinth-1BD96A)](https://modrinth.com/plugin/tree-cutter+)
 
 TreeCutter fells connected trees when a player sneaks and breaks a log. It handles tool durability, drops, cooldowns, blacklists, statistics, optional WorldGuard checks, and PlaceholderAPI placeholders in one jar.
 
@@ -32,6 +31,8 @@ TreeCutter fells connected trees when a player sneaks and breaks a log. It handl
 - [Hooks, stats, and placeholders](#hooks-stats-and-placeholders)
 - [Compatibility notes](#compatibility-notes)
 - [Compatibility testing](#compatibility-testing)
+- [Versioning](#versioning)
+- [Releases](#releases)
 - [Project structure](#project-structure)
 - [Media](#media)
 - [License](#license)
@@ -453,6 +454,24 @@ To change the tested Minecraft version, add a pinned entry to `.github/ci/server
 
 ---
 
+## Versioning
+
+TreeCutter uses [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html): `MAJOR.MINOR.PATCH`, with optional `-prerelease` and `+build` suffixes.
+
+- `MAJOR`: incompatible behavior, configuration, or API changes.
+- `MINOR`: backward-compatible features.
+- `PATCH`: backward-compatible fixes.
+
+Current version: `3.1.0`. It is defined by `pluginVersion` in [`gradle.properties`](gradle.properties), validated by [`build.gradle`](build.gradle), and rendered into `plugin.yml` in the built jar. Override it for a one-off build with `gradle buildAll -PpluginVersion=3.1.0`.
+
+---
+
+## Releases
+
+Release notes live in [`CHANGELOG.md`](CHANGELOG.md). Current release: `3.1.0`, a backward-compatible minor release adding cross-platform compatibility checks, tests, scheduler improvements, and new admin status/server commands, plus fixes for durability, cooldown, leaf removal, and configuration state handling.
+
+---
+
 ## Project structure
 
 ```text
@@ -461,6 +480,7 @@ To change the tested Minecraft version, add a pinned entry to `.github/ci/server
 │   ├── ci/server-builds.json
 │   ├── scripts/                 # server download, startup, validation, reporting
 │   └── workflows/compatibility.yml
+├── CHANGELOG.md
 ├── build.gradle
 ├── settings.gradle
 ├── gradle.properties
@@ -487,7 +507,7 @@ To change the tested Minecraft version, add a pinned entry to `.github/ci/server
 
 ## Media
 
-Gameplay clip:
+Muted gameplay clip:
 
 <video src="Vice_Clip_2_Minecraft-trim.mp4" controls playsinline width="720"></video>
 
