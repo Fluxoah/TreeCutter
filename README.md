@@ -2,7 +2,6 @@
 
 # TreeCutter
 
-[![Version](https://img.shields.io/badge/version-3.1.0-blue.svg)](#versioning)
 [![Modrinth version](https://img.shields.io/modrinth/v/tree-cutter%2B)](https://modrinth.com/plugin/tree-cutter+/versions)
 [![Modrinth downloads](https://img.shields.io/modrinth/dt/tree-cutter%2B)](https://modrinth.com/plugin/tree-cutter+)
 [![Java 17](https://img.shields.io/badge/Java-17-orange.svg)](build.gradle)
