@@ -2,17 +2,18 @@
 
 # TreeCutter
 
-[![Version](https://img.shields.io/badge/version-3.1.0-blue.svg)](#versioning)
 [![Modrinth version](https://img.shields.io/modrinth/v/tree-cutter%2B)](https://modrinth.com/plugin/tree-cutter+/versions)
 [![Modrinth downloads](https://img.shields.io/modrinth/dt/tree-cutter%2B)](https://modrinth.com/plugin/tree-cutter+)
 [![Java 17](https://img.shields.io/badge/Java-17-orange.svg)](build.gradle)
 [![License: CC BY-NC 4.0](https://img.shields.io/badge/license-CC%20BY--NC%204.0-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-Paper%20%7C%20Purpur%20%7C%20Spigot%20%7C%20Folia-blue)](#compatibility-notes)
-[![Platform Modrinth](https://img.shields.io/badge/Platform-Modrinth-1BD96A)](https://modrinth.com/plugin/tree-cutter+)
 
 TreeCutter fells connected trees when a player sneaks and breaks a log. It handles tool durability, drops, cooldowns, blacklists, statistics, optional WorldGuard checks, and PlaceholderAPI placeholders in one jar.
 
 [Modrinth](https://modrinth.com/plugin/tree-cutter+) · [Source](https://github.com/Fluxoah/TreeCutter) · [Report a bug](https://github.com/Fluxoah/TreeCutter/issues)
+
+<video src="treecutter-demo.mp4" controls playsinline width="720"></video>
+
+[Watch or download the demo](treecutter-demo.mp4)
 
 </div>
 
@@ -35,7 +36,6 @@ TreeCutter fells connected trees when a player sneaks and breaks a log. It handl
 - [Versioning](#versioning)
 - [Releases](#releases)
 - [Project structure](#project-structure)
-- [Media](#media)
 - [License](#license)
 
 ---
@@ -505,17 +505,6 @@ Release notes live in [`CHANGELOG.md`](CHANGELOG.md). Current release: `3.1.0`, 
         ├── config.yml
         └── messages.yml
 ```
-
----
-
-## Media
-
-Gameplay clip:
-
-<video src="Vice_Clip_2_Minecraft-trim.mp4" controls playsinline width="720"></video>
-
-[Watch or download the clip](Vice_Clip_2_Minecraft-trim.mp4).
-
 
 ---
 

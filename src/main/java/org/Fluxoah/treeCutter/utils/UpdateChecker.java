@@ -17,6 +17,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.net.URLEncoder;
+import java.util.Arrays;
 
 public class UpdateChecker {
 
@@ -137,13 +139,17 @@ public class UpdateChecker {
     }
 
     private List<RemoteVersion> fetchVersionsFor(String minecraftVersion, List<String> loaders) throws IOException {
-        URI uri = URI.create(API_BASE + "/project/" + MODRINTH_PROJECT_ID + "/version");
+        String loadersParam = encodeJsonArray(loaders);
+        String gameVersionsParam = encodeJsonArray(Arrays.asList(minecraftVersion));
+        URI uri = URI.create(API_BASE + "/project/" + MODRINTH_PROJECT_ID + "/version?loaders="
+                + loadersParam + "&game_versions=" + gameVersionsParam);
 
         HttpURLConnection connection = (HttpURLConnection) uri.toURL().openConnection();
         try {
             connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
             connection.setReadTimeout(READ_TIMEOUT_MS);
             connection.setRequestProperty("User-Agent", "TreeCutter/" + plugin.getDescription().getVersion() + " (Fluxoah/TreeCutter)");
+            connection.setRequestProperty("Accept", "application/json");
             connection.setRequestMethod("GET");
 
             int code = connection.getResponseCode();
@@ -155,18 +161,21 @@ public class UpdateChecker {
                 JsonArray versions = JsonParser.parseReader(reader).getAsJsonArray();
                 List<RemoteVersion> result = new ArrayList<>();
                 for (JsonElement element : versions) {
+                    if (element == null || !element.isJsonObject()) {
+                        continue;
+                    }
                     JsonObject version = element.getAsJsonObject();
                     List<String> gameVersions = toStringList(version.getAsJsonArray("game_versions"));
                     List<String> versionLoaders = toStringList(version.getAsJsonArray("loaders"));
-                    String id = version.get("id").getAsString();
-                    String versionNumber = version.get("version_number").getAsString();
+                    String id = getString(version, "id");
+                    String versionNumber = getString(version, "version_number");
                     if (id == null || id.isEmpty() || versionNumber == null || versionNumber.isEmpty()) {
                         continue;
                     }
-                    if (!gameVersions.contains(minecraftVersion)) {
+                    if (!gameVersions.isEmpty() && !gameVersions.contains(minecraftVersion)) {
                         continue;
                     }
-                    if (!matchesAnyLoader(versionLoaders, loaders)) {
+                    if (!versionLoaders.isEmpty() && !matchesAnyLoader(versionLoaders, loaders)) {
                         continue;
                     }
                     String downloadUrl = pickDownloadUrl(version.getAsJsonArray("files"));
@@ -213,6 +222,29 @@ public class UpdateChecker {
             values.add(element.getAsString());
         }
         return values;
+    }
+
+    private static String getString(JsonObject object, String key) {
+        if (object == null || key == null || !object.has(key) || object.get(key).isJsonNull()) {
+            return null;
+        }
+        try {
+            return object.get(key).getAsString();
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static String encodeJsonArray(List<String> values) {
+        JsonArray array = new JsonArray();
+        if (values != null) {
+            for (String value : values) {
+                if (value != null && !value.isBlank()) {
+                    array.add(value);
+                }
+            }
+        }
+        return URLEncoder.encode(array.toString(), StandardCharsets.UTF_8);
     }
 
     static List<String> resolveLoaders() {
