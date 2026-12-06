@@ -9,7 +9,7 @@ on:
       minecraft_version:
         description: Minecraft version to test (must be configured in .github/ci/server-builds.json)
         required: true
-        default: '1.20.1'
+        default: '1.21.8'
         type: string
 
 permissions:
@@ -17,7 +17,7 @@ permissions:
   actions: read
 
 env:
-  MC_VERSION: ${{ github.event.inputs.minecraft_version || '1.20.1' }}
+  MC_VERSION: ${{ github.event.inputs.minecraft_version || '1.21.8' }}
   GRADLE_VERSION: '9.2.0'
 
 jobs:
@@ -67,12 +67,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: ${{ env.GRADLE_VERSION }}
-      - name: Build universal jar
+      - name: Build plugin jar
         id: jar
         run: gradle --no-daemon clean buildAll
       - name: Verify plugin jar
         id: verify
-        run: bash .github/scripts/verify-plugin-jar.sh build/libs/TreeCutter-universal.jar
+        run: bash .github/scripts/verify-plugin-jar.sh build/libs/TreeCutter-*.jar
       - name: Record result
         if: always()
         env:
@@ -83,13 +83,14 @@ jobs:
           if [[ "$JAR_OUTCOME" == success && "$VERIFY_OUTCOME" == success ]]; then
             status=success
           fi
-          bash .github/scripts/write-status.sh status.json plugin-build "Plugin build" "$status" skipped skipped skipped skipped build "TreeCutter-universal.jar"
+          jar_name=$(ls build/libs/TreeCutter-*.jar | head -n 1 | xargs basename)
+          bash .github/scripts/write-status.sh status.json plugin-build "Plugin build" "$status" skipped skipped skipped skipped build "$jar_name"
       - name: Upload plugin jar
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: plugin-jar
-          path: build/libs/TreeCutter-universal.jar
+          path: build/libs/TreeCutter-*.jar
           if-no-files-found: error
       - name: Upload status
         if: always()
@@ -159,7 +160,7 @@ jobs:
         if: always()
         env:
           COMPILE_OUTCOME: ${{ steps.compile.outcome }}
-        run: bash .github/scripts/write-status.sh status.json bukkit-api "Bukkit API" "$COMPILE_OUTCOME" skipped skipped skipped skipped api "Spigot API 1.20.1 compile baseline; no standalone CraftBukkit runtime"
+        run: bash .github/scripts/write-status.sh status.json bukkit-api "Bukkit API" "$COMPILE_OUTCOME" skipped skipped skipped skipped api "Spigot API 1.21.1 compile baseline; no standalone CraftBukkit runtime"
       - name: Upload status
         if: always()
         uses: actions/upload-artifact@v4
@@ -200,8 +201,8 @@ jobs:
       - name: Install plugin jar
         run: |
           mkdir -p "$RUNNER_TEMP/server/plugins"
-          cp build/libs/TreeCutter-universal.jar "$RUNNER_TEMP/server/plugins/"
-          test -s "$RUNNER_TEMP/server/plugins/TreeCutter-universal.jar"
+          cp build/libs/TreeCutter-*.jar "$RUNNER_TEMP/server/plugins/"
+          test -n "$(ls -1 "$RUNNER_TEMP/server/plugins"/TreeCutter-*.jar 2>/dev/null | head -n 1)"
       - name: Start server
         id: start_server
         env:

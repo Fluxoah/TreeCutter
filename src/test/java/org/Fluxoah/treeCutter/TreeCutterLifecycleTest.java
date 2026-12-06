@@ -66,7 +66,7 @@ class TreeCutterLifecycleTest {
         assertInstanceOf(MessageCommand.class, tcMsg.getExecutor());
         assertInstanceOf(TreeCommand.class, tc.getTabCompleter());
         assertEquals("Tree_Cutter", plugin.getDescription().getName());
-        assertEquals("1.20", plugin.getDescription().getAPIVersion());
+        assertEquals("1.21", plugin.getDescription().getAPIVersion());
     }
 
     @Test

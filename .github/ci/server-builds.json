@@ -1,14 +1,14 @@
 {
-  "default": "1.20.1",
+  "default": "1.21.8",
   "versions": {
-    "1.20.1": {
-      "java": 17,
-      "paper": 196,
-      "paper_sha256": "234a9b32098100c6fc116664d64e36ccdb58b5b649af0f80bcccb08b0255eaea",
-      "folia": 17,
-      "folia_sha256": "c533d8886c60e1db17ebcf841b862731ab0a18d72377f37189930c3324eb7759",
-      "purpur": 2062,
-      "purpur_md5": "59bbff70cc394c053a71baccc428063b",
+    "1.21.8": {
+      "java": 21,
+      "paper": 60,
+      "paper_sha256": "8de7c52c3b02403503d16fac58003f1efef7dd7a0256786843927fa92ee57f1e",
+      "folia": 6,
+      "folia_sha256": "233843cfd5001b6f658fcab549178d694cc37f0277d004ea295de0a94c57278f",
+      "purpur": 2497,
+      "purpur_md5": "b8b2802525f5b85f986af49ac4b095aa",
       "spigot": {
         "buildToolsBuild": 201,
         "buildToolsSha256": "81ed06f5ce5fb705b558bf9b3cc2c5c53cdd9742406c5338c452faa13a1e1c24"

@@ -24,6 +24,7 @@ public class ConfigManager {
     private volatile boolean dropItems;
     private volatile boolean preserveDurability;
     private volatile boolean allowVanillaDrops;
+    private volatile boolean creativeDrops;
     private volatile boolean cutLeaves;
     private volatile boolean leafDropEnabled;
     private volatile boolean confirmationRequired;
@@ -66,13 +67,14 @@ public class ConfigManager {
         naturalLogsOnly = config.getBoolean("behavior.block-player-made-trees",
                 config.getBoolean("behavior.natural-logs-only", true));
         requireAxe = config.getBoolean("behavior.require-axe", false);
-        maxTreeSize = config.getInt("behavior.max-tree-size", 256);
-        cooldownSeconds = config.getDouble("behavior.cooldown-seconds", 1.0D);
+        maxTreeSize = Math.max(1, config.getInt("behavior.max-tree-size", 256));
+        cooldownSeconds = Math.max(0D, config.getDouble("behavior.cooldown-seconds", 1.0D));
         confirmationRequired = config.getBoolean("behavior.confirmation-required", true);
-        confirmationTimeSeconds = config.getInt("behavior.confirmation-time-seconds", 7);
+        confirmationTimeSeconds = Math.max(1, config.getInt("behavior.confirmation-time-seconds", 7));
         dropItems = config.getBoolean("drops.drop-items", true);
         preserveDurability = config.getBoolean("drops.preserve-tool-durability", false);
         allowVanillaDrops = config.getBoolean("drops.allow-vanilla-drops", false);
+        creativeDrops = config.getBoolean("drops.creative-drops", true);
         cutLeaves = config.getBoolean("behavior.cut-leaves", true);
         leafDropEnabled = config.getBoolean("drops.leaf-drop-enabled", true);
 
@@ -82,10 +84,10 @@ public class ConfigManager {
             configChanged = true;
         }
 
-        maxLeafSearchRadius = treeDetection.getInt("max-leaf-search-radius", 3);
-        maxLeafSearchUp = treeDetection.getInt("max-leaf-search-up", 5);
-        minLeafCount = treeDetection.getInt("min-leaf-count", 4);
-        maxHorizontalSpread = treeDetection.getInt("max-horizontal-spread", 6);
+        maxLeafSearchRadius = Math.max(0, treeDetection.getInt("max-leaf-search-radius", 3));
+        maxLeafSearchUp = Math.max(0, treeDetection.getInt("max-leaf-search-up", 5));
+        minLeafCount = Math.max(0, treeDetection.getInt("min-leaf-count", 4));
+        maxHorizontalSpread = Math.max(0, treeDetection.getInt("max-horizontal-spread", 6));
         requireUpwardGrowth = treeDetection.getBoolean("require-upward-growth", true);
 
         ConfigurationSection placedTracking = config.getConfigurationSection("placed-log-tracking");
@@ -139,6 +141,7 @@ public class ConfigManager {
         changed |= setIfMissing("placed-log-tracking.player-placed", true);
         changed |= setIfMissing("placed-log-tracking.command-placed", true);
         changed |= setIfMissing("placed-log-tracking.max-fill-volume", 50000);
+        changed |= setIfMissing("drops.creative-drops", true);
         changed |= setIfMissing("notifications.blacklist-actionbar-seconds", 10);
         changed |= setIfMissing("notifications.unblacklist-actionbar-seconds", 7);
         changed |= setIfMissing("update-checker.enabled", true);
@@ -243,6 +246,10 @@ public class ConfigManager {
 
     public boolean allowVanillaDrops() {
         return allowVanillaDrops;
+    }
+
+    public boolean shouldDropInCreative() {
+        return creativeDrops;
     }
 
     public boolean isCutLeaves() {

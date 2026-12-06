@@ -41,13 +41,24 @@ public class PlacedLogManager {
    }
 
    public boolean isPlaced(Block block) {
-      return block != null && trackedPlacedLogs.contains(block.getLocation());
+      if (block == null || !trackedPlacedLogs.contains(block.getLocation())) {
+         return false;
+      }
+      // A tracked location that no longer holds a log is stale (removed by an
+      // explosion, fire, a command, a world edit, ...), so drop it instead of
+      // rejecting a tree that grew there later.
+      if (!config.getLogTypes().contains(block.getType())) {
+         trackedPlacedLogs.remove(block.getLocation());
+         return false;
+      }
+      return true;
    }
 
    public boolean filterPlacedLogs(Iterable<Block> blocks) {
-
+      // Deliberately a pure set lookup: this runs on the event thread, which on
+      // Folia may not own every scanned block, so no block state is read here.
       for (Block block : blocks) {
-         if (isPlaced(block)) {
+         if (block != null && trackedPlacedLogs.contains(block.getLocation())) {
             return true;
          }
       }

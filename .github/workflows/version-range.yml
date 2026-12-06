@@ -22,7 +22,7 @@ jobs:
       count: ${{ steps.discover.outputs.count }}
     steps:
       - uses: actions/checkout@v4
-      - name: Discover stable versions from 1.20.x through 26.x
+      - name: Discover stable versions from 1.21.x through 26.x
         id: discover
         run: python3 .github/scripts/discover-versions.py
 
@@ -35,19 +35,19 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: ${{ env.GRADLE_VERSION }}
-      - name: Build universal jar
+      - name: Build plugin jar
         run: gradle --no-daemon clean buildAll
       - name: Verify plugin jar
-        run: bash .github/scripts/verify-plugin-jar.sh build/libs/TreeCutter-universal.jar
+        run: bash .github/scripts/verify-plugin-jar.sh build/libs/TreeCutter-*.jar
       - name: Upload plugin jar
         uses: actions/upload-artifact@v4
         with:
           name: version-range-plugin-jar
-          path: build/libs/TreeCutter-universal.jar
+          path: build/libs/TreeCutter-*.jar
           if-no-files-found: error
 
   server_tests:
@@ -82,8 +82,8 @@ jobs:
       - name: Install plugin jar
         run: |
           mkdir -p "$RUNNER_TEMP/server/plugins"
-          cp build/libs/TreeCutter-universal.jar "$RUNNER_TEMP/server/plugins/"
-          test -s "$RUNNER_TEMP/server/plugins/TreeCutter-universal.jar"
+          cp build/libs/TreeCutter-*.jar "$RUNNER_TEMP/server/plugins/"
+          test -n "$(ls -1 "$RUNNER_TEMP/server/plugins"/TreeCutter-*.jar 2>/dev/null | head -n 1)"
       - name: Start server
         id: start_server
         run: bash .github/scripts/run-server.sh "$RUNNER_TEMP/server" "$RUNNER_TEMP/$SERVER_VERSION-$SERVER_PLATFORM.log"

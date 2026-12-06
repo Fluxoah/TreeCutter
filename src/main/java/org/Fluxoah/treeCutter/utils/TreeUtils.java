@@ -33,7 +33,13 @@ public final class TreeUtils {
 
 
 
-public static final int LEAF_DECAY_RADIUS = 2;
+   /**
+    * Manhattan radius searched for a surviving log when deciding whether a
+    * felled leaf is still supported. Vanilla allows a log to support a leaf
+    * from up to six steps away, so this bounds how far a neighbouring tree can
+    * claim a leaf instead of stripping its canopy on a fell.
+    */
+   public static final int LEAF_DECAY_RADIUS = 6;
 
    private TreeUtils() {
    }
@@ -129,24 +135,77 @@ public static final int LEAF_DECAY_RADIUS = 2;
    }
 
 
-   public static boolean hasLogNearby(Block leaf, ConfigManager config) {
+   /**
+    * Decides whether a scanned leaf belongs to the tree that is being felled.
+    *
+    * <p>A leaf is left standing only when a log that is not part of the cut is
+    * strictly closer to it than the felled tree's own logs. The previous check
+    * asked "is any log within six blocks?" and ran after the trunk was already
+    * gone, so a neighbouring tree within the vanilla support radius kept every
+    * leaf of the tree that was just cut. Comparing distances instead lets each
+    * canopy follow its own trunk, even when the two touch.</p>
+    */
+   public static boolean shouldFellLeaf(Block leaf, Collection<Block> felledLogs, ConfigManager config) {
+      int leafX = leaf.getX();
+      int leafY = leaf.getY();
+      int leafZ = leaf.getZ();
 
+      long nearestFelled = Long.MAX_VALUE;
+      Set<Long> felledPositions = new HashSet<>(Math.max(8, felledLogs.size() * 2));
+      for (Block log : felledLogs) {
+         long dx = (long) leafX - log.getX();
+         long dy = (long) leafY - log.getY();
+         long dz = (long) leafZ - log.getZ();
+         nearestFelled = Math.min(nearestFelled, dx * dx + dy * dy + dz * dz);
+         felledPositions.add(positionKey(log.getX(), log.getY(), log.getZ()));
+      }
 
-      for (int distance = 1; distance <= LEAF_DECAY_RADIUS; distance++) {
-         if (isLogAt(leaf, config, 0, distance, 0)
-               || isLogAt(leaf, config, 0, -distance, 0)
-               || isLogAt(leaf, config, distance, 0, 0)
-               || isLogAt(leaf, config, -distance, 0, 0)
-               || isLogAt(leaf, config, 0, 0, distance)
-               || isLogAt(leaf, config, 0, 0, -distance)) {
-            return true;
+      // Without a felled log to compare against there is no support to keep the
+      // leaf standing.
+      if (nearestFelled == Long.MAX_VALUE) {
+         return true;
+      }
+
+      Set<Material> logTypes = config.getLogTypes();
+      long nearestSurviving = Long.MAX_VALUE;
+
+      for (int dx = -LEAF_DECAY_RADIUS; dx <= LEAF_DECAY_RADIUS; dx++) {
+         int remainingX = LEAF_DECAY_RADIUS - Math.abs(dx);
+         for (int dy = -remainingX; dy <= remainingX; dy++) {
+            int remainingY = remainingX - Math.abs(dy);
+            for (int dz = -remainingY; dz <= remainingY; dz++) {
+               if (dx == 0 && dy == 0 && dz == 0) {
+                  continue;
+               }
+               if (!logTypes.contains(leaf.getRelative(dx, dy, dz).getType())) {
+                  continue;
+               }
+               // Logs of the cut tree no longer support anything; they are
+               // already broken at this point, but the scan list still holds
+               // their coordinates.
+               if (felledPositions.contains(positionKey(leafX + dx, leafY + dy, leafZ + dz))) {
+                  continue;
+               }
+               long distance = (long) dx * dx + (long) dy * dy + (long) dz * dz;
+               nearestSurviving = Math.min(nearestSurviving, distance);
+            }
          }
       }
-      return false;
+
+      // Nothing else supports this leaf, or it is at least as close to the
+      // felled tree as to the neighbour, so it falls with the cut.
+      return nearestSurviving == Long.MAX_VALUE || nearestFelled <= nearestSurviving;
    }
 
-   private static boolean isLogAt(Block leaf, ConfigManager config, int dx, int dy, int dz) {
-      return config.getLogTypes().contains(leaf.getRelative(dx, dy, dz).getType());
+   /**
+    * Packs block coordinates into one long so the support scan does not have to
+    * allocate a {@link Location} per block. Minecraft coordinates fit in 26 bits
+    * each.
+    */
+   private static long positionKey(int x, int y, int z) {
+      return ((long) (x & 0x3FFFFFF) << 52)
+            | ((long) (y & 0x3FFFFFF) << 26)
+            | ((long) z & 0x3FFFFFFL);
    }
 
    public record TreeScanResult(Set<Block> blocks, boolean validTree, boolean tooLarge, boolean naturalMismatch, Set<Block> leaves) {

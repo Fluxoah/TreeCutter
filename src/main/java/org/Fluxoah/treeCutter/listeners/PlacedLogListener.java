@@ -15,10 +15,16 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockBurnEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.block.BlockPistonExtendEvent;
+import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.server.ServerCommandEvent;
 
+import java.util.Collection;
 import java.util.Locale;
 
 public class PlacedLogListener implements Listener {
@@ -49,6 +55,33 @@ public class PlacedLogListener implements Listener {
         if (config.getLogTypes().contains(event.getBlock().getType())) {
             placedLogs.untrack(event.getBlock());
         }
+    }
+
+    @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
+    public void onEntityExplode(EntityExplodeEvent event) {
+        untrackAll(event.blockList());
+    }
+
+    @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
+    public void onBlockExplode(BlockExplodeEvent event) {
+        untrackAll(event.blockList());
+    }
+
+    @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
+    public void onBlockBurn(BlockBurnEvent event) {
+        if (config.getLogTypes().contains(event.getBlock().getType())) {
+            placedLogs.untrack(event.getBlock());
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
+    public void onPistonExtend(BlockPistonExtendEvent event) {
+        untrackAll(event.getBlocks());
+    }
+
+    @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
+    public void onPistonRetract(BlockPistonRetractEvent event) {
+        untrackAll(event.getBlocks());
     }
 
     @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
@@ -107,7 +140,12 @@ public class PlacedLogListener implements Listener {
         }
 
         Material material = parseMaterial(args[4]);
-        if (material == null || !config.getLogTypes().contains(material)) {
+        if (material == null) {
+            return;
+        }
+        boolean logPlacement = config.getLogTypes().contains(material);
+        boolean clearsBlock = isAir(material);
+        if (!logPlacement && !clearsBlock) {
             return;
         }
 
@@ -125,8 +163,10 @@ public class PlacedLogListener implements Listener {
             }
             plugin.getScheduler().runAt(location, () -> {
                 Block block = location.getBlock();
-                if (config.getLogTypes().contains(block.getType())) {
+                if (logPlacement && config.getLogTypes().contains(block.getType())) {
                     placedLogs.trackPlacedLog(block);
+                } else if (clearsBlock) {
+                    placedLogs.untrack(block);
                 }
             });
         }, 1L);
@@ -138,7 +178,12 @@ public class PlacedLogListener implements Listener {
         }
 
         Material material = parseMaterial(args[7]);
-        if (material == null || !config.getLogTypes().contains(material)) {
+        if (material == null) {
+            return;
+        }
+        boolean logPlacement = config.getLogTypes().contains(material);
+        boolean clearsBlock = isAir(material);
+        if (!logPlacement && !clearsBlock) {
             return;
         }
 
@@ -168,20 +213,58 @@ public class PlacedLogListener implements Listener {
             if (commandEvent.isCancelled()) {
                 return;
             }
-            for (int x = minX; x <= maxX; x++) {
-                for (int y = minY; y <= maxY; y++) {
-                    for (int z = minZ; z <= maxZ; z++) {
-                        Location location = new Location(context.world(), x, y, z);
-                        plugin.getScheduler().runAt(location, () -> {
-                            Block block = location.getBlock();
-                            if (config.getLogTypes().contains(block.getType())) {
-                                placedLogs.trackPlacedLog(block);
-                            }
-                        });
-                    }
+            // One task per chunk keeps a large /fill from enqueuing tens of
+            // thousands of individual tasks.
+            for (int chunkX = minX >> 4; chunkX <= maxX >> 4; chunkX++) {
+                for (int chunkZ = minZ >> 4; chunkZ <= maxZ >> 4; chunkZ++) {
+                    final int currentChunkX = chunkX;
+                    final int currentChunkZ = chunkZ;
+                    Location anchor = new Location(context.world(), (chunkX << 4) + 8, minY, (chunkZ << 4) + 8);
+                    plugin.getScheduler().runAt(anchor, () -> applyFillChunk(
+                            context.world(), currentChunkX, currentChunkZ,
+                            minX, maxX, minY, maxY, minZ, maxZ,
+                            logPlacement, commandEvent));
                 }
             }
         }, 1L);
+    }
+
+    private void applyFillChunk(World world, int chunkX, int chunkZ,
+                                int minX, int maxX, int minY, int maxY, int minZ, int maxZ,
+                                boolean logPlacement, Cancellable commandEvent) {
+        if (commandEvent.isCancelled()) {
+            return;
+        }
+        int startX = Math.max(minX, chunkX << 4);
+        int endX = Math.min(maxX, (chunkX << 4) + 15);
+        int startZ = Math.max(minZ, chunkZ << 4);
+        int endZ = Math.min(maxZ, (chunkZ << 4) + 15);
+        for (int x = startX; x <= endX; x++) {
+            for (int y = minY; y <= maxY; y++) {
+                for (int z = startZ; z <= endZ; z++) {
+                    Block block = world.getBlockAt(x, y, z);
+                    if (logPlacement) {
+                        if (config.getLogTypes().contains(block.getType())) {
+                            placedLogs.trackPlacedLog(block);
+                        }
+                    } else {
+                        placedLogs.untrack(block);
+                    }
+                }
+            }
+        }
+    }
+
+    private void untrackAll(Collection<Block> blocks) {
+        for (Block block : blocks) {
+            if (config.getLogTypes().contains(block.getType())) {
+                placedLogs.untrack(block);
+            }
+        }
+    }
+
+    private boolean isAir(Material material) {
+        return material == Material.AIR || material == Material.CAVE_AIR || material == Material.VOID_AIR;
     }
 
     private CommandContext resolveContext(CommandSender sender) {

@@ -43,6 +43,10 @@ drops:
   drop-items: true
   preserve-tool-durability: false
   allow-vanilla-drops: false
+  # Whether felling a tree in creative mode still drops its loot, exactly like it
+  # would in survival. Set this to false for the old "creative cuts nothing" style,
+  # where logs and leaves disappear without any drops.
+  creative-drops: true
   # Whether felled leaves drop their natural vanilla drops (nothing, a stick, an
   # apple for oak, azalea, ...) exactly like leaves that decay in vanilla. Felled
   # leaves never consume tool durability. If false, felled leaves drop nothing.

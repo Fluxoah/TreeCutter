@@ -19,7 +19,7 @@ grep -Eq "^version: '[^$]+'" <<<"$descriptor" || {
   echo "plugin.yml version was not rendered by Gradle" >&2
   exit 1
 }
-grep -Fq "api-version: '1.20'" <<<"$descriptor" || {
+grep -Fq "api-version: '1.21'" <<<"$descriptor" || {
   echo "plugin.yml is missing the rendered api-version" >&2
   exit 1
 }

@@ -4,7 +4,7 @@
 
 [![Modrinth version](https://img.shields.io/modrinth/v/tree-cutter%2B)](https://modrinth.com/plugin/tree-cutter+/versions)
 [![Modrinth downloads](https://img.shields.io/modrinth/dt/tree-cutter%2B)](https://modrinth.com/plugin/tree-cutter+)
-[![Java 17](https://img.shields.io/badge/Java-17-orange.svg)](build.gradle)
+[![Java 21](https://img.shields.io/badge/Java-21-orange.svg)](build.gradle)
 [![License: CC BY-NC 4.0](https://img.shields.io/badge/license-CC%20BY--NC%204.0-blue.svg)](LICENSE)
 
 TreeCutter fells connected trees when a player sneaks and breaks a log. It handles tool durability, drops, cooldowns, blacklists, statistics, optional WorldGuard checks, and PlaceholderAPI placeholders in one jar.
@@ -44,7 +44,7 @@ TreeCutter fells connected trees when a player sneaks and breaks a log. It handl
 
 TreeCutter is a Bukkit/Paper-family server plugin. A player with `treecutter.use` crouches and breaks a configured log; the plugin scans connected logs, cancels the original break, and removes the scanned blocks through the server scheduler. Leaves are collected during the same scan and removed only after every scanned log was actually broken.
 
-The jar is a single universal artifact: `TreeCutter-universal.jar`. All compile-time dependencies are `compileOnly`, so the server supplies the Bukkit/Paper API and optional plugins supply integrations.
+The jar is a single artifact: `TreeCutter-<version>.jar`. All compile-time dependencies are `compileOnly`, so the server supplies the Bukkit/Paper API and optional plugins supply integrations.
 
 Plugin metadata name: `Tree_Cutter`. Main class: `org.Fluxoah.treeCutter.TreeCutter`.
 
@@ -74,20 +74,21 @@ Plugin metadata name: `Tree_Cutter`. Main class: `org.Fluxoah.treeCutter.TreeCut
 
 ### Runtime
 
-- Java 17 or newer on the server. The jar is compiled with `--release 17`.
-- A Bukkit-compatible server. Build metadata targets Paper API `1.20.1`, declares `api-version: 1.20`, and marks the plugin Folia-supported.
+- Java 21 or newer on the server. The jar is compiled with `--release 21`.
+- A Bukkit-compatible server. Build metadata targets Paper API `1.21.1`, declares `api-version: 1.21`, and marks the plugin Folia-supported.
+- Supported Minecraft versions: `1.21.x` through `26.x`. Minecraft `1.20` and older are not supported.
 - No LuckPerms API dependency; LuckPerms is detected by name at runtime and changes permission defaults.
 
 ### Build
 
-- JDK 17.
+- JDK 21.
 - Gradle 9.2.0. The wrapper is pinned to `gradle-9.2.0-bin.zip`.
 
 ### Dependencies
 
 | Dependency | Version | Scope | Purpose |
 |---|---:|---|---|
-| `io.papermc.paper:paper-api` | `1.20.1-R0.1-SNAPSHOT` | compile-only | Bukkit/Paper API |
+| `io.papermc.paper:paper-api` | `1.21.1-R0.1-SNAPSHOT` | compile-only | Bukkit/Paper API |
 | `com.sk89q.worldguard:worldguard-bukkit` | `7.0.9` | compile-only, soft depend | Region protection checks |
 | `me.clip:placeholderapi` | `2.11.6` | compile-only, soft depend | `%timber_status%` placeholder |
 | `org.jetbrains:annotations` | `24.1.0` | compile-only | Annotation support |
@@ -104,16 +105,16 @@ No plugin-specific environment variables are read by the source. Build JVM optio
 
 1. Download the plugin jar from [Modrinth](https://modrinth.com/plugin/tree-cutter+/versions), or build it from source below.
 2. Stop the server.
-3. Copy `TreeCutter-universal.jar` into the server's `plugins/` directory.
+3. Copy `TreeCutter-<version>.jar` into the server's `plugins/` directory.
 
    ```bash
    # macOS/Linux
-   cp /path/to/TreeCutter-universal.jar <server-dir>/plugins/
+   cp /path/to/TreeCutter-<version>.jar <server-dir>/plugins/
    ```
 
    ```powershell
    # Windows PowerShell
-   Copy-Item .\TreeCutter-universal.jar "<server-dir>\plugins\"
+   Copy-Item .\TreeCutter-<version>.jar "<server-dir>\plugins\"
    ```
 
 4. Start the server. Default `config.yml`, `messages.yml`, and `stats.yml` files are created in the plugin data folder.
@@ -139,8 +140,8 @@ gradle buildAll
 If `gradle/wrapper/gradle-wrapper.jar` is present, the wrapper can be used instead:
 
 ```bash
-./gradlew buildAll        # macOS/Linux
-.\gradlew.bat buildAll    # Windows
+./gradlew build        # macOS/Linux
+.\gradlew.bat build    # Windows
 ```
 
 The wrapper JAR is ignored by [`.gitignore`](.gitignore), so a clean checkout may need the JAR restored or Gradle 9.2.0 installed directly.
@@ -148,7 +149,7 @@ The wrapper JAR is ignored by [`.gitignore`](.gitignore), so a clean checkout ma
 Output:
 
 ```text
-build/libs/TreeCutter-universal.jar
+build/libs/TreeCutter-<version>.jar
 ```
 
 `pruneLibs` removes other entries from `build/libs` and deletes legacy `build/subprojects` output before `jar` runs. No shaded dependency JARs, per-version JARs, sources JARs, or Javadoc JARs are produced.
@@ -163,7 +164,7 @@ build/libs/TreeCutter-universal.jar
 4. If the tool is likely to break, the first break is cancelled. Crouch and break a log from the same scanned tree again within `behavior.confirmation-time-seconds` to confirm.
 5. Wait out `behavior.cooldown-seconds` before the next cut.
 
-Leaves are removed after all scanned logs break. If durability limits the cut to fewer logs than the full tree, leaves are skipped.
+Leaves are removed after all scanned logs break. If durability limits the cut to fewer logs than the full tree, leaves are skipped. A leaf is kept only when a surviving log from another tree is closer to it than the felled tree's own logs were, so two touching canopies do not block each other's leaf removal.
 
 Example workflow:
 
@@ -301,6 +302,7 @@ drops:
   drop-items: true
   preserve-tool-durability: false
   allow-vanilla-drops: false
+  creative-drops: true
   leaf-drop-enabled: true
 
 hooks:
@@ -372,7 +374,8 @@ See [`src/main/resources/config.yml`](src/main/resources/config.yml) for the sou
 | `drops.drop-items` | `true` | Drop one item per log when vanilla drops are disabled |
 | `drops.preserve-tool-durability` | `false` | Never charge durability for logs |
 | `drops.allow-vanilla-drops` | `false` | Use the server's natural block drop logic for logs |
-| `drops.leaf-drop-enabled` | `true` | Use natural drops for removed leaves |
+| `drops.creative-drops` | `true` | Drop survival loot when felling in creative mode; `false` removes blocks with no drops |
+| `drops.leaf-drop-enabled` | `true` | Use natural drops for removed leaves (hand-break loot, no durability) |
 | `hooks.worldguard.enabled` | `true` | Enable WorldGuard checks when WorldGuard is installed |
 | `hooks.worldguard.deny-partial-breaks` | `true` | Cancel the whole cut if any scanned block is protected |
 | `hooks.placeholderapi.enabled` | `true` | Register the PlaceholderAPI expansion when available |
@@ -425,9 +428,9 @@ When `update-checker.enabled: true`, the plugin queries the Modrinth v2 API at s
 
 The repository encodes the following support surface:
 
-- Compiled against Paper API `1.20.1` with Java 17 bytecode.
-- `plugin.yml` declares `api-version: 1.20` and `folia-supported: true`.
-- The jar manifest advertises `Minecraft-Versions: 1.20.x - 26.x`.
+- Compiled against Paper API `1.21.1` with Java 21 bytecode.
+- `plugin.yml` declares `api-version: 1.21` and `folia-supported: true`.
+- The jar manifest advertises `Minecraft-Versions: 1.21.x - 26.x`.
 - Scheduler adapters select Folia or Bukkit scheduling at runtime.
 - Action bars use Paper or Spigot reflection where available and fall back to chat.
 
@@ -437,13 +440,13 @@ These are build metadata and implementation signals. Runtime evidence comes from
 
 ## Compatibility testing
 
-`.github/workflows/compatibility.yml` runs on pushes, pull requests, and manual dispatch. It uses the pinned builds in `.github/ci/server-builds.json`; the current pin is Minecraft `1.20.1` on Java `17`.
+`.github/workflows/compatibility.yml` runs on pushes, pull requests, and manual dispatch. It uses the pinned builds in `.github/ci/server-builds.json`; the current pin is Minecraft `1.21.8` on Java `21`.
 
 | Check | What it does |
 |---|---|
-| Plugin build | Builds `TreeCutter-universal.jar` and verifies `plugin.yml` inside the archive. |
+| Plugin build | Builds `TreeCutter-<version>.jar` and verifies `plugin.yml` inside the archive. |
 | Functional tests | Runs JUnit + MockBukkit tests for lifecycle, commands, permissions, configuration, listeners, stats, and tree breaking. |
-| Bukkit API | Compiles every source against `spigot-api:1.20.1`, the Bukkit-compatible baseline. |
+| Bukkit API | Compiles every source against `spigot-api:1.21.1`, the Bukkit-compatible baseline. |
 | Paper / Purpur / Folia | Downloads the pinned server jar, accepts the EULA, installs the plugin, starts the server, checks `/plugins` output and logs, then sends `stop`. |
 | Spigot | Uses official BuildTools at a pinned build number to build the pinned Minecraft revision, then runs the same server checks. |
 
@@ -453,7 +456,7 @@ Bukkit is an API, not a separate modern server distribution. The Bukkit API job 
 
 To change the tested Minecraft version, add a pinned entry to `.github/ci/server-builds.json`, then run the workflow manually with that version. Unsupported versions fail during version resolution.
 
-`.github/workflows/version-range.yml` discovers every published stable version from `1.20.x` through `26.x` from official sources, then runs the same server startup, plugin-load, and runtime checks for each platform/version combination with an available build. Spigot combinations use pinned official BuildTools builds. Combinations without an official build are not reported as passing.
+`.github/workflows/version-range.yml` discovers every published stable version from `1.21.x` through `26.x` from official sources, then runs the same server startup, plugin-load, and runtime checks for each platform/version combination with an available build. Spigot combinations use pinned official BuildTools builds. Combinations without an official build are not reported as passing.
 
 ---
 

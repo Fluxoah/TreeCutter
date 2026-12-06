@@ -5,6 +5,7 @@ import org.Fluxoah.treeCutter.managers.*;
 import org.Fluxoah.treeCutter.utils.ActionBarUtil;
 import org.Fluxoah.treeCutter.utils.TreeUtils;
 import org.Fluxoah.treeCutter.utils.scheduler.Task;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -133,8 +134,11 @@ public class TreeListener implements Listener {
          leafBlocks = worldGuard != null ? worldGuard.filterCannotBreak(player, scanResult.leaves()) : scanResult.leaves();
       }
 
+      // Creative mode never consumes durability in vanilla, so it must not
+      // trigger the tool-break confirmation or lose a tool either.
+      boolean creative = player.getGameMode() == GameMode.CREATIVE;
       boolean confirmedDurabilityBreak = false;
-      int remainingDurability = getRemainingDurability(tool);
+      int remainingDurability = creative ? -1 : getRemainingDurability(tool);
       if (shouldConfirm(treeBlocks.size(), tool, remainingDurability)) {
          if (!consumeConfirmation(player, block)) {
             event.setCancelled(true);
@@ -145,9 +149,17 @@ public class TreeListener implements Listener {
          confirmedDurabilityBreak = true;
       }
 
+      int breakLimit = (remainingDurability < 0 || config.shouldPreserveDurability())
+            ? Integer.MAX_VALUE
+            : remainingDurability;
+      int amountToBreak = Math.min(breakLimit, treeBlocks.size());
+      if (amountToBreak <= 0) {
+         return;
+      }
+
       event.setCancelled(true);
 
-      chopTree(player, leafBlocks, treeBlocks, tool, confirmedDurabilityBreak, remainingDurability);
+      chopTree(player, leafBlocks, treeBlocks, tool, creative, confirmedDurabilityBreak, amountToBreak);
       confirmations.remove(player.getUniqueId());
       cancelDurabilityWarning(player);
    }
@@ -161,76 +173,121 @@ public class TreeListener implements Listener {
       notices.cancel(uuid);
    }
 
-   private void chopTree(Player player, Collection<Block> leafBlocks, Collection<Block> treeBlocks, ItemStack tool, boolean suppressBreakMessage, int durability) {
+   private void chopTree(Player player, Collection<Block> leafBlocks, Collection<Block> treeBlocks, ItemStack tool, boolean creative, boolean suppressBreakMessage, int amountToBreak) {
       if (treeBlocks.isEmpty() && leafBlocks.isEmpty()) {
          return;
       }
 
-      int limit = (durability <= 0 || config.shouldPreserveDurability()) ? Integer.MAX_VALUE : durability;
       List<Block> logs = new ArrayList<>(treeBlocks);
-      int amountToBreak = Math.min(limit, logs.size());
-      if (amountToBreak == 0) {
+      if (amountToBreak <= 0) {
          return;
       }
 
-      long cooldownStart = startCooldown(player.getUniqueId());
-      Map<String, Integer> logsCounted = new ConcurrentHashMap<>();
-      AtomicInteger remainingLogs = new AtomicInteger(amountToBreak);
-      AtomicInteger brokenLogs = new AtomicInteger();
+      final long cooldownStart = startCooldown(player.getUniqueId());
+      final Map<String, Integer> logsCounted = new ConcurrentHashMap<>();
+      final AtomicInteger remainingLogs = new AtomicInteger(amountToBreak);
+      final AtomicInteger brokenLogs = new AtomicInteger();
+
       Runnable afterLogs = () -> {
          if (brokenLogs.get() == 0) {
             cooldowns.remove(player.getUniqueId(), cooldownStart);
             return;
          }
          if (brokenLogs.get() == treeBlocks.size()) {
+            final boolean leafDrops = shouldDropLoot(creative);
             for (Block leaf : leafBlocks) {
-               Material leafType = leaf.getType();
-               plugin.getScheduler().runAt(leaf.getLocation(), () -> {
-                  if (leaf.getType() != leafType || TreeUtils.hasLogNearby(leaf, config)) {
+               Runnable leafTask = () -> {
+                  // Read inside the region task so Folia only touches block
+                  // state from the region that owns the leaf. A leaf falls
+                  // unless a surviving log is closer to it than this tree's
+                  // trunk was, so touching canopies no longer cancel drops.
+                  if (!config.getLeafTypes().contains(leaf.getType())
+                        || !TreeUtils.shouldFellLeaf(leaf, treeBlocks, config)) {
                      return;
                   }
-                  breakLeaves(leaf);
-               });
+                  breakLeaves(leaf, leafDrops);
+               };
+               if (plugin.getScheduler().isFolia()) {
+                  plugin.getScheduler().runAt(leaf.getLocation(), leafTask);
+               } else {
+                  leafTask.run();
+               }
             }
          }
          stats.recordTreeCut(player.getUniqueId(), logsCounted);
-         if (config.shouldPreserveDurability()) {
+         if (creative || config.shouldPreserveDurability()) {
             return;
          }
-         String toolName = toolName(tool);
-         if (applyToolDurability(tool, brokenLogs.get())) {
-            scheduleToolBreakFeedback(player, toolName, brokenLogs.get(), suppressBreakMessage);
+         final String toolName = toolName(tool);
+         final int broken = brokenLogs.get();
+         Runnable durabilityTask = () -> {
+            if (applyToolDurability(tool, broken)) {
+               scheduleToolBreakFeedback(player, toolName, broken, suppressBreakMessage);
+            }
+         };
+         if (plugin.getScheduler().isFolia()) {
+            plugin.getScheduler().runEntityTimer(player, self -> {
+               self.cancel();
+               durabilityTask.run();
+            }, 1L, 20L);
+         } else {
+            durabilityTask.run();
          }
       };
 
+      if (plugin.getScheduler().isFolia()) {
+         for (int i = 0; i < amountToBreak; i++) {
+            Block block = logs.get(i);
+            plugin.getScheduler().runAt(block.getLocation(), () -> {
+               try {
+                  // Block state must only be read from the region that owns it.
+                  Material logType = block.getType();
+                  if (!config.getLogTypes().contains(logType)
+                        || (config.shouldBlockPlayerMadeTrees() && placedLogs.isPlaced(block))) {
+                     return;
+                  }
+                  breakBlock(block, tool, creative);
+                  logsCounted.merge(logType.name(), 1, Integer::sum);
+                  brokenLogs.incrementAndGet();
+               } finally {
+                  if (remainingLogs.decrementAndGet() == 0) {
+                     afterLogs.run();
+                  }
+               }
+            });
+         }
+         return;
+      }
+
+      // Paper/Purpur/Spigot/Bukkit: break on the main thread.
       for (int i = 0; i < amountToBreak; i++) {
          Block block = logs.get(i);
          Material logType = block.getType();
-         plugin.getScheduler().runAt(block.getLocation(), () -> {
-            try {
-               if (block.getType() != logType
-                     || (config.shouldBlockPlayerMadeTrees() && placedLogs.isPlaced(block))) {
-                  return;
-               }
-               breakBlock(block, tool, config.shouldDropItems());
-               logsCounted.merge(logType.name(), 1, Integer::sum);
-               brokenLogs.incrementAndGet();
-            } finally {
-               if (remainingLogs.decrementAndGet() == 0) {
-                  afterLogs.run();
-               }
+         if (!config.getLogTypes().contains(logType)
+               || (config.shouldBlockPlayerMadeTrees() && placedLogs.isPlaced(block))) {
+            if (remainingLogs.decrementAndGet() == 0) {
+               afterLogs.run();
             }
-         });
+            continue;
+         }
+         breakBlock(block, tool, creative);
+         logsCounted.merge(logType.name(), 1, Integer::sum);
+         brokenLogs.incrementAndGet();
+         if (remainingLogs.decrementAndGet() == 0) {
+            afterLogs.run();
+         }
       }
    }
 
-   private void breakBlock(Block block, ItemStack tool, boolean dropsEnabled) {
+   private void breakBlock(Block block, ItemStack tool, boolean creative) {
       internalBreak.set(true);
       try {
-         if (config.allowVanillaDrops()) {
-            block.breakNaturally(tool);
-         } else if (dropsEnabled) {
-            block.getWorld().dropItemNaturally(block.getLocation().add(0.5, 0.35, 0.5), new ItemStack(block.getType()));
+         if (shouldDropLoot(creative)) {
+            if (config.allowVanillaDrops()) {
+               block.breakNaturally(tool);
+            } else if (config.shouldDropItems()) {
+               block.getWorld().dropItemNaturally(block.getLocation().add(0.5, 0.35, 0.5), new ItemStack(block.getType()));
+            }
          }
          block.setType(Material.AIR, false);
          placedLogs.untrack(block);
@@ -239,10 +296,10 @@ public class TreeListener implements Listener {
       }
    }
 
-   private void breakLeaves(Block leaf) {
+   private void breakLeaves(Block leaf, boolean drops) {
       internalBreak.set(true);
       try {
-         if (config.isLeafDropEnabled()) {
+         if (drops && config.isLeafDropEnabled()) {
             leaf.breakNaturally();
          } else {
             leaf.setType(Material.AIR, false);
@@ -250,6 +307,15 @@ public class TreeListener implements Listener {
       } finally {
          internalBreak.set(false);
       }
+   }
+
+   /**
+    * Loot is suppressed in creative mode only while {@code drops.creative-drops}
+    * is disabled. With it enabled, creative felling drops exactly what survival
+    * felling would. Leaves also never charge tool durability, in any game mode.
+    */
+   private boolean shouldDropLoot(boolean creative) {
+      return !creative || config.shouldDropInCreative();
    }
 
    private boolean applyToolDurability(ItemStack tool, int blocksBroken) {

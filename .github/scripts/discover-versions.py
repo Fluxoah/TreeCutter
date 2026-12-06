@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Discover every stable Minecraft version in the advertised 1.20.x - 26.x range."""
+"""Discover every stable Minecraft version in the advertised 1.21.x - 26.x range."""
 
 import json
 import os
 import urllib.request
 
 USER_AGENT = "TreeCutter-Version-Discovery/1.0 (https://github.com/Fluxoah/TreeCutter)"
-MIN_VERSION = (1, 20, 0)
+MIN_VERSION = (1, 21, 0)
 MAX_VERSION = (26, 999, 999)
 PLATFORMS = ("paper", "purpur", "spigot", "folia")
 
@@ -43,7 +43,7 @@ def fill_versions(project):
         if not in_range(version_id):
             continue
         result[version_id] = {
-            "java": version.get("java", {}).get("version", {}).get("minimum", 17),
+            "java": version.get("java", {}).get("version", {}).get("minimum", 21),
             "builds": [str(build) for build in entry.get("builds", [])],
         }
     return result
@@ -51,9 +51,10 @@ def fill_versions(project):
 
 def fill_build(project, version, build):
     data = fetch(f"https://fill.papermc.io/v3/projects/{project}/versions/{version}/builds")
-    selected = next((item for item in data if str(item.get("id")) == str(build)), None)
+    # Prefer the newest stable build so the matrix does not pin an experimental one.
+    selected = stable_build(data)
     if selected is None:
-        selected = stable_build(data)
+        selected = next((item for item in data if str(item.get("id")) == str(build)), None)
     if selected is None:
         return None
     download = selected.get("downloads", {}).get("server:default", {})
@@ -103,7 +104,9 @@ def main():
 
     include = []
     for version in versions:
-        java = paper.get(version, {}).get("java") or folia.get(version, {}).get("java") or 17
+        # 1.21+ servers require Java 21, so that is the safe floor when a
+        # version is only published by Purpur or Spigot.
+        java = paper.get(version, {}).get("java") or folia.get(version, {}).get("java") or 21
         available = {
             "paper": fill_build("paper", version, paper[version]["builds"][-1]) if version in paper else None,
             "folia": fill_build("folia", version, folia[version]["builds"][-1]) if version in folia else None,

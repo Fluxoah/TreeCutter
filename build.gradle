@@ -3,7 +3,7 @@ plugins {
     id 'base'
 }
 
-defaultTasks 'buildAll'
+defaultTasks 'build'
 
 group = 'org.Fluxoah'
 def pluginVersion = (findProperty('pluginVersion') ?: '3.1.0').toString()
@@ -40,24 +40,24 @@ configurations {
 
 dependencies {
     // Compile against the oldest supported API; the jar must run on newer servers.
-    compileOnly 'io.papermc.paper:paper-api:1.20.1-R0.1-SNAPSHOT'
+    compileOnly 'io.papermc.paper:paper-api:1.21.1-R0.1-SNAPSHOT'
     compileOnly 'com.sk89q.worldguard:worldguard-bukkit:7.0.9'
     compileOnly 'me.clip:placeholderapi:2.11.6'
     compileOnly 'org.jetbrains:annotations:24.1.0'
 
-    bukkitApiCompileOnly 'org.spigotmc:spigot-api:1.20.1-R0.1-SNAPSHOT'
+    bukkitApiCompileOnly 'org.spigotmc:spigot-api:1.21.1-R0.1-SNAPSHOT'
     bukkitApiCompileOnly 'com.sk89q.worldguard:worldguard-bukkit:7.0.9'
     bukkitApiCompileOnly 'me.clip:placeholderapi:2.11.6'
     bukkitApiCompileOnly 'org.jetbrains:annotations:24.1.0'
 
-    testImplementation 'com.github.seeseemelk:MockBukkit-v1.20:3.46.0'
+    testImplementation 'com.github.seeseemelk:MockBukkit-v1.21:3.133.2'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.1'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.1'
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-    options.release.set(17)
+    options.release.set(21)
     options.compilerArgs.add('-Xlint:deprecation,unchecked')
 }
 
@@ -78,7 +78,7 @@ tasks.named('test') {
 }
 
 def renderedVersion = version.toString()
-def renderedApiVersion = '1.20'
+def renderedApiVersion = '1.21'
 def renderedFoliaSupported = 'true'
 
 processResources {
@@ -93,13 +93,13 @@ processResources {
 
 def libsDir = layout.buildDirectory.dir('libs')
 def legacyProjectsDir = layout.buildDirectory.dir('subprojects')
-def universalJarName = 'TreeCutter-universal.jar'
+def jarName = "TreeCutter-${renderedVersion}.jar"
 
 tasks.register('pruneLibs') {
     doLast {
         File directory = libsDir.get().asFile
         directory.listFiles()?.each { File entry ->
-            if (entry.name != universalJarName) {
+            if (entry.name != jarName) {
                 if (entry.isDirectory()) entry.deleteDir() else entry.delete()
             }
         }
@@ -111,23 +111,23 @@ tasks.register('pruneLibs') {
 
 jar {
     dependsOn tasks.named('pruneLibs')
-    archiveFileName.set(universalJarName)
+    archiveFileName.set(jarName)
     manifest {
         attributes(
                 'Implementation-Title': 'TreeCutter',
                 'Implementation-Version': project.version,
-                'Minecraft-Versions': '1.20.x - 26.x'
+                'Minecraft-Versions': '1.21.x - 26.x'
         )
     }
 }
 
-def universalJar = tasks.named('jar').get().archiveFile.get().asFile
+def outputJar = tasks.named('jar').get().archiveFile.get().asFile
 
 tasks.register('buildAll') {
     group = 'build'
-    description = 'Builds the single universal TreeCutter jar.'
+    description = 'Builds the TreeCutter jar.'
     dependsOn tasks.named('jar')
     doLast {
-        println "Built ${universalJar}"
+        println "Built ${outputJar}"
     }
 }

@@ -26,6 +26,8 @@ public final class BukkitSchedulerAdapter implements SchedulerAdapter {
 
     @Override
     public void runGlobal(Runnable task) {
+        // Always schedule on Bukkit-family servers. Running immediately inside
+        // BlockBreakEvent can cause 1.20.x block changes to be reverted.
         scheduler.runTask(plugin, task);
     }
 
@@ -36,11 +38,8 @@ public final class BukkitSchedulerAdapter implements SchedulerAdapter {
 
     @Override
     public void runAt(Location location, Runnable task) {
-        if (Bukkit.isPrimaryThread()) {
-            task.run();
-        } else {
-            scheduler.runTask(plugin, task);
-        }
+        // Always schedule on the main thread tick for Bukkit/Paper/Spigot/Purpur.
+        scheduler.runTask(plugin, task);
     }
 
     @Override
