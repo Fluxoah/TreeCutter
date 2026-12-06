@@ -1,8 +1,6 @@
 # Changelog
 
-TreeCutter versions use `MAJOR.MINOR.PATCH`, with optional `-prerelease` and `+build` suffixes.
-
-## Unreleased
+## 3.1.1 - 2026-12-06
 
 ### Fixed
 
