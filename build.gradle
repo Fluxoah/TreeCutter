@@ -6,7 +6,7 @@ plugins {
 defaultTasks 'build'
 
 group = 'org.Fluxoah'
-def pluginVersion = (findProperty('pluginVersion') ?: '3.1.0').toString()
+def pluginVersion = (findProperty('pluginVersion') ?: '3.1.2').toString()
 def semVerPattern = '^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\\+([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?$'
 if (!(pluginVersion ==~ semVerPattern)) {
     throw new GradleException("pluginVersion must use MAJOR.MINOR.PATCH: $pluginVersion")

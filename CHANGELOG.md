@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.1.2 - 2026-12-09
+
+### Fixed
+
+- Vines, ladders, signs, torches, and other blocks attached to felled logs or leaves now break with the tree instead of staying in the air. Log and leaf removal now applies vanilla block physics.
+- The update checker strips server build metadata such as `26.3.build.30` before querying Modrinth, so releases published for `26.3` are found instead of reporting no compatible release.
+
 ## 3.1.1 - 2026-12-06
 
 ### Fixed

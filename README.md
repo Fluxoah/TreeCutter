@@ -164,7 +164,7 @@ build/libs/TreeCutter-<version>.jar
 4. If the tool is likely to break, the first break is cancelled. Crouch and break a log from the same scanned tree again within `behavior.confirmation-time-seconds` to confirm.
 5. Wait out `behavior.cooldown-seconds` before the next cut.
 
-Leaves are removed after all scanned logs break. If durability limits the cut to fewer logs than the full tree, leaves are skipped. A leaf is kept only when a surviving log from another tree is closer to it than the felled tree's own logs were, so two touching canopies do not block each other's leaf removal.
+Leaves are removed after all scanned logs break. If durability limits the cut to fewer logs than the full tree, leaves are skipped. A leaf is kept only when a surviving log from another tree is closer to it than the felled tree's own logs were, so two touching canopies do not block each other's leaf removal. Vines, ladders, signs, torches, and other blocks attached to the felled logs or leaves break with the tree.
 
 Example workflow:
 
@@ -468,13 +468,13 @@ TreeCutter versions use `MAJOR.MINOR.PATCH`, with optional `-prerelease` and `+b
 - `MINOR`: backward-compatible features.
 - `PATCH`: backward-compatible fixes.
 
-Current version: `3.1.0`. It is defined by `pluginVersion` in [`gradle.properties`](gradle.properties), validated by [`build.gradle`](build.gradle), and rendered into `plugin.yml` in the built jar. Override it for a one-off build with `gradle buildAll -PpluginVersion=3.1.0`.
+Current version: `3.1.2`. It is defined by `pluginVersion` in [`gradle.properties`](gradle.properties), validated by [`build.gradle`](build.gradle), and rendered into `plugin.yml` in the built jar. Override it for a one-off build with `gradle buildAll -PpluginVersion=3.1.2`.
 
 ---
 
 ## Releases
 
-Release notes live in [`CHANGELOG.md`](CHANGELOG.md). Current release: `3.1.0`, a backward-compatible minor release adding cross-platform compatibility checks, tests, scheduler improvements, and new admin status/server commands, plus fixes for durability, cooldown, leaf removal, and configuration state handling.
+Release notes live in [`CHANGELOG.md`](CHANGELOG.md). Current release: `3.1.2`, a patch release that breaks vines, ladders, signs, torches, and other blocks attached to felled logs or leaves, and fixes update checking on server versions with build metadata.
 
 ---
 

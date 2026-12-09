@@ -316,8 +316,25 @@ public class UpdateChecker {
     }
 
     static String normalizeMinecraftVersion(String bukkitVersion) {
-        String base = bukkitVersion.split("-", 2)[0];
-        return base.toLowerCase(Locale.ROOT).trim();
+        if (bukkitVersion == null || bukkitVersion.isBlank()) {
+            return "";
+        }
+        String base = bukkitVersion.trim().toLowerCase(Locale.ROOT);
+        int separator = base.indexOf('-');
+        int plus = base.indexOf('+');
+        if (separator < 0 || (plus >= 0 && plus < separator)) {
+            separator = plus;
+        }
+        if (separator >= 0) {
+            base = base.substring(0, separator);
+        }
+        // Some server forks append a build number, for example
+        // "26.3.build.30". Modrinth lists the game version as "26.3".
+        int build = base.indexOf(".build");
+        if (build > 0) {
+            base = base.substring(0, build);
+        }
+        return base;
     }
 
     static final class RemoteVersion {

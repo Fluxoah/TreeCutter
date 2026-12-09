@@ -289,7 +289,9 @@ public class TreeListener implements Listener {
                block.getWorld().dropItemNaturally(block.getLocation().add(0.5, 0.35, 0.5), new ItemStack(block.getType()));
             }
          }
-         block.setType(Material.AIR, false);
+         // Apply physics so vines, ladders, signs, torches, and other blocks
+         // attached to the log break with it instead of floating in the air.
+         block.setType(Material.AIR, true);
          placedLogs.untrack(block);
       } finally {
          internalBreak.set(false);
@@ -302,7 +304,7 @@ public class TreeListener implements Listener {
          if (drops && config.isLeafDropEnabled()) {
             leaf.breakNaturally();
          } else {
-            leaf.setType(Material.AIR, false);
+            leaf.setType(Material.AIR, true);
          }
       } finally {
          internalBreak.set(false);
