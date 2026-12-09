@@ -59,13 +59,14 @@ Plugin metadata name: `Tree_Cutter`. Main class: `org.Fluxoah.treeCutter.TreeCut
 - Second-break confirmation when a cut is likely to destroy the tool.
 - Configurable drops, vanilla-style drops, and leaf drops.
 - Optional removal of configured leaves after a full cut; leaves never consume tool durability.
+- Vines, ladders, signs, torches, and other blocks attached to felled logs or leaves break with the tree.
 - Detection of player-placed logs and logs placed by parsed `setblock` / `fill` commands.
 - Global enable switch, per-player toggles, and UUID-based blacklist.
 - Timed action-bar blacklist and unblacklist notices; offline unblacklist notices are queued for next join.
 - Per-player statistics with wood-type breakdowns via `/tcadmin check <player>`.
 - Optional WorldGuard region checks with a custom `treecutter` flag and bypass permission.
 - Optional PlaceholderAPI placeholder `%timber_status%`.
-- Startup update check against the Modrinth API.
+- Startup update check against the Modrinth API, including servers that report build metadata such as `26.3.build.30`.
 - Runtime scheduling adapters for Bukkit-style servers and Folia.
 
 ---
